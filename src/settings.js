@@ -34,6 +34,9 @@ const DEFAULTS = {
   ledger_stock_category: '',
   ledger_post_payments: '1', // record invoice payments as income automatically
 
+  auto_backup: '1', // a copy in the Backups folder once a day
+  backup_keep: '10',
+
   smtp_host: '',
   smtp_port: '465',
   smtp_user: '',

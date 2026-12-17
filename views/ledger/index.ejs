@@ -1,0 +1,186 @@
+<%- include('../partials/top') %>
+<%
+  var signed = function (t) { return (t.type === 'income' ? '+' : '−') + money(t.amount); };
+  var weekday = function (iso) {
+    var d = new Date(iso + 'T12:00:00Z');
+    return ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][d.getUTCDay()];
+  };
+  var monthName = function (ym) {
+    var names = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    return names[Number(ym.slice(5)) - 1] + ' ' + ym.slice(0, 4);
+  };
+  var filtered = f.type || f.category || f.q;
+  var backUrl = '/money' + query;
+-%>
+<header class="page-head">
+  <div>
+    <h1>Income &amp; expenses</h1>
+    <p class="sub"><%= f.label %><%= filtered ? ' · filtered' : '' %></p>
+  </div>
+  <div class="actions">
+    <details class="menu-pop">
+      <summary class="btn"><%- icon('download', 16) %> Export</summary>
+      <div class="menu-pop-list">
+        <a href="/money/export.xlsx<%= query %>">Excel spreadsheet (.xlsx)</a>
+        <a href="/money/export.csv<%= query %>">CSV file</a>
+      </div>
+    </details>
+    <a class="btn" href="/money/new?type=expense"><%- icon('expense') %> Expense</a>
+    <a class="btn btn-primary" href="/money/new?type=income"><%- icon('income') %> Income</a>
+  </div>
+</header>
+
+<div class="toolbar money-toolbar">
+  <div class="seg" role="group" aria-label="Period">
+    <a href="<%= urlFor({ period: 'month' }) %>"<%- f.period === 'month' ? ' class="active" aria-current="true"' : '' %>>Month</a>
+    <a href="<%= urlFor({ period: 'year' }) %>"<%- f.period === 'year' ? ' class="active" aria-current="true"' : '' %>>Year</a>
+    <a href="<%= urlFor({ period: 'all' }) %>"<%- f.period === 'all' ? ' class="active" aria-current="true"' : '' %>>All time</a>
+  </div>
+<% if (f.period === 'month') { -%>
+  <div class="stepper-nav">
+    <a class="btn btn-ghost btn-icon" href="<%= urlFor({ month: prevMonth }) %>" aria-label="Previous month" title="<%= monthName(prevMonth) %>"><%- icon('back', 16) %></a>
+    <strong><%= f.label %></strong>
+    <a class="btn btn-ghost btn-icon" href="<%= urlFor({ month: nextMonth }) %>" aria-label="Next month" title="<%= monthName(nextMonth) %>"><%- icon('arrow', 16) %></a>
+  </div>
+<% } else if (f.period === 'year') { -%>
+  <div class="stepper-nav">
+    <a class="btn btn-ghost btn-icon" href="<%= urlFor({ year: f.year - 1 }) %>" aria-label="Previous year"><%- icon('back', 16) %></a>
+    <strong><%= f.year %></strong>
+    <a class="btn btn-ghost btn-icon" href="<%= urlFor({ year: f.year + 1 }) %>" aria-label="Next year"><%- icon('arrow', 16) %></a>
+  </div>
+<% } -%>
+  <form class="money-filters" method="get" action="/money" role="search">
+<% if (f.period !== 'month') { -%>
+    <input type="hidden" name="period" value="<%= f.period %>">
+<% } -%>
+<% if (f.period === 'month') { -%>
+    <input type="hidden" name="month" value="<%= f.month %>">
+<% } else if (f.period === 'year') { -%>
+    <input type="hidden" name="year" value="<%= f.year %>">
+<% } -%>
+    <select name="type" aria-label="Type" data-autosubmit>
+      <option value="">Income and expenses</option>
+      <option value="income"<%= f.type === 'income' ? ' selected' : '' %>>Income only</option>
+      <option value="expense"<%= f.type === 'expense' ? ' selected' : '' %>>Expenses only</option>
+    </select>
+    <select name="category" aria-label="Category" data-autosubmit>
+      <option value="">All categories</option>
+<% ['income', 'expense'].forEach(function (type) { -%>
+      <optgroup label="<%= type === 'income' ? 'Income' : 'Expenses' %>">
+<% categories.filter(function (c) { return c.type === type; }).forEach(function (c) { -%>
+        <option value="<%= c.id %>"<%= String(f.category) === String(c.id) ? ' selected' : '' %>><%= c.icon %> <%= c.name %></option>
+<% }) -%>
+      </optgroup>
+<% }) -%>
+    </select>
+    <div class="search">
+      <%- icon('search', 16) %>
+      <input type="search" name="q" value="<%= f.q %>" placeholder="Search description, vendor, amount…" aria-label="Search transactions">
+    </div>
+<% if (filtered) { -%>
+    <a class="btn btn-ghost btn-sm" href="<%= urlFor({ type: '', category: '', q: '' }) %>">Clear</a>
+<% } -%>
+  </form>
+</div>
+
+<section class="stats" aria-label="Totals for <%= f.label %>">
+  <div class="stat">
+    <span class="stat-label"><%- icon('income', 16) %> Income</span>
+    <span class="stat-value good"><%= money(totals.income) %></span>
+    <span class="stat-note"><%= f.label %></span>
+  </div>
+  <div class="stat">
+    <span class="stat-label"><%- icon('expense', 16) %> Expenses</span>
+    <span class="stat-value bad"><%= money(totals.expense) %></span>
+    <span class="stat-note"><%= f.label %></span>
+  </div>
+  <div class="stat">
+    <span class="stat-label"><%- icon('cash', 16) %> Net profit</span>
+    <span class="stat-value<%= totals.net < 0 ? ' bad' : '' %>"><%= totals.net < 0 ? '−' + money(-totals.net) : money(totals.net) %></span>
+    <span class="stat-note"><%= totals.income ? (Math.round((totals.net / totals.income) * 1000) / 10).toFixed(1) + '% of income' : 'income minus expenses' %></span>
+  </div>
+  <div class="stat">
+    <span class="stat-label"><%- icon('list', 16) %> Transactions</span>
+    <span class="stat-value"><%= totals.count %></span>
+    <span class="stat-note"><a href="/money/reports">See reports</a></span>
+  </div>
+</section>
+
+<section class="card flush">
+<% if (!days.length) { -%>
+  <div class="empty">
+<% if (isEmpty) { -%>
+    <strong>Nothing recorded yet</strong>
+    Add your income and expenses as they happen, set up rent and other regular bills under Recurring, or import a bank statement. Invoice payments show up here by themselves.
+    <div class="actions" style="justify-content: center">
+      <a class="btn btn-primary" href="/money/new?type=expense"><%- icon('expense') %> Add an expense</a>
+      <a class="btn" href="/money/bank"><%- icon('bank') %> Import a statement</a>
+    </div>
+<% } else if (filtered) { -%>
+    <strong>No transactions match</strong>
+    Try another search, or <a href="<%= urlFor({ type: '', category: '', q: '' }) %>">clear the filters</a>.
+<% } else { -%>
+    <strong>Nothing in <%= f.label %></strong>
+    Pick another month, or see <a href="<%= urlFor({ period: 'all' }) %>">all time</a>.
+<% } -%>
+  </div>
+<% } else { -%>
+  <form method="post" action="/money/bulk-delete" id="bulk-form" data-bulk-form>
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <input type="hidden" name="back" value="<%= backUrl %>">
+    <div class="bulk-bar" data-bulk-bar hidden>
+      <span data-bulk-count>0 selected</span>
+      <button class="btn btn-danger btn-sm" type="submit" data-bulk-delete><%- icon('trash', 15) %> Delete selected</button>
+    </div>
+  </form>
+  <div class="table-wrap">
+    <table class="table money-table">
+      <thead>
+        <tr>
+          <th class="pick"><input type="checkbox" aria-label="Select all" data-select-all></th>
+          <th>Category</th>
+          <th>Description</th>
+          <th class="hide-sm">Paid with</th>
+          <th class="right">Amount</th>
+        </tr>
+      </thead>
+<% days.forEach(function (day) { -%>
+      <tbody>
+        <tr class="day-row">
+          <th colspan="4" scope="rowgroup"><%= weekday(day.date) %>, <%= fmtDate(day.date) %></th>
+          <th class="right num">
+<% if (day.income) { %><span class="good">+<%= money(day.income) %></span><% } %>
+<% if (day.income && day.expense) { %> · <% } %>
+<% if (day.expense) { %><span class="bad">−<%= money(day.expense) %></span><% } %>
+          </th>
+        </tr>
+<% day.rows.forEach(function (t) { -%>
+        <tr data-href="/money/<%= t.id %>/edit">
+          <td class="pick"><input type="checkbox" name="ids" value="<%= t.id %>" form="bulk-form" aria-label="Select" data-pick<%= t.payment_id ? ' data-owned' : '' %>></td>
+          <td class="nowrap"><span class="cat-icon" aria-hidden="true"><%= t.category_icon || '🏷' %></span> <%= t.category_name || 'No category' %></td>
+          <td>
+            <a href="/money/<%= t.id %>/edit" class="strong"><%= t.description || t.vendor || t.customer_name || (t.type === 'income' ? 'Income' : 'Expense') %></a>
+<% if (t.receipt_count) { %> <span class="muted" title="<%= plural(t.receipt_count, 'receipt') %>"><%- icon('clip', 14) %></span><% } %>
+<% if (t.recurring_id) { %> <span class="muted" title="Recorded by a recurring rule"><%- icon('repeat', 14) %></span><% } %>
+            <div class="muted small">
+<% var bits = [];
+   if (t.description && t.vendor) bits.push(t.vendor);
+   if (t.customer_name && t.description) bits.push(t.customer_name); -%>
+              <%= bits.join(' · ') %>
+<% if (t.invoice_id) { %><%= bits.length ? ' · ' : '' %><a href="/invoices/<%= t.invoice_id %>">from invoice <%= t.invoice_number %></a><% } %>
+            </div>
+          </td>
+          <td class="hide-sm muted"><%= t.payment_method %></td>
+          <td class="right num nowrap <%= t.type === 'income' ? 'good' : 'bad' %>"><%= signed(t) %></td>
+        </tr>
+<% }) -%>
+      </tbody>
+<% }) -%>
+    </table>
+  </div>
+<% if (truncated) { -%>
+  <p class="table-note">Only the newest 1,500 are shown. Pick a shorter period or search to see the rest; exports include everything.</p>
+<% } -%>
+<% } -%>
+</section>
+<%- include('../partials/bottom') %>

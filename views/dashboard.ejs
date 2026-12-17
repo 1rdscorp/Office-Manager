@@ -5,6 +5,8 @@
     <p class="sub"><%= fmtDate(today) %></p>
   </div>
   <div class="actions">
+    <a class="btn" href="/money/new?type=expense"><%- icon('expense') %> Expense</a>
+    <a class="btn" href="/money/new?type=income"><%- icon('income') %> Income</a>
     <a class="btn btn-primary" href="/jobs/new"><%- icon('plus') %> New job</a>
   </div>
 </header>
@@ -43,6 +45,105 @@
     <span class="stat-note"><%= monthLabel %> · <%= plural(collected.n, 'payment') %></span>
   </div>
 </section>
+
+<%
+  var pctChange = function (now, before) {
+    if (!before) return null;
+    return Math.round(((now - before) / Math.abs(before)) * 100);
+  };
+-%>
+<% if (thisMonthTotals) {
+     var netChange = lastMonthTotals ? pctChange(thisMonthTotals.net, lastMonthTotals.net) : null; -%>
+<section class="stats" aria-label="Money and stock">
+  <a class="stat" href="/money?type=income&amp;period=month">
+    <span class="stat-label"><%- icon('income', 16) %> Income this month</span>
+    <span class="stat-value"><%= money(thisMonthTotals.income) %></span>
+    <span class="stat-note"><%= monthLabel %><% if (lastMonthTotals) { %> · last month <%= money(lastMonthTotals.income) %><% } %></span>
+  </a>
+  <a class="stat" href="/money?type=expense&amp;period=month">
+    <span class="stat-label"><%- icon('expense', 16) %> Expenses this month</span>
+    <span class="stat-value"><%= money(thisMonthTotals.expense) %></span>
+    <span class="stat-note"><% if (lastMonthTotals) { %>last month <%= money(lastMonthTotals.expense) %><% } else { %>&nbsp;<% } %></span>
+  </a>
+  <a class="stat" href="/money/reports">
+    <span class="stat-label"><%- icon('chart', 16) %> Profit this month</span>
+    <span class="stat-value<%= thisMonthTotals.net < 0 ? ' bad' : '' %>"><%= money(thisMonthTotals.net) %></span>
+    <span class="stat-note">
+<% if (netChange !== null) { -%>
+      <span class="<%= netChange >= 0 ? 'good' : 'bad' %>"><%= netChange >= 0 ? '▲' : '▼' %> <%= Math.abs(netChange) %>%</span> vs last month
+<% } -%>
+<% if (yearTotals) { %><%= netChange !== null ? ' · ' : '' %>year to date <%= money(yearTotals.net) %><% } %>
+    </span>
+  </a>
+<% if (stock) { -%>
+  <a class="stat" href="/inventory/overview">
+    <span class="stat-label"><%- icon('box', 16) %> Stock on hand</span>
+    <span class="stat-value"><%= money(stock.value) %></span>
+    <span class="stat-note"><%= plural(stock.items, 'item') %><% if (stock.reorder) { %> · <span class="bad"><%= stock.reorder %> to reorder</span><% } %></span>
+  </a>
+<% } -%>
+</section>
+<% } -%>
+
+<div class="cols">
+<% if (series.length) { -%>
+  <section class="card">
+    <div class="card-head" style="padding: 0 0 8px">
+      <h2>Income and expenses</h2>
+      <a href="/money/reports?kind=annual">Reports</a>
+    </div>
+    <%- include('partials/bar-chart', { series: series.map(function (p) { return Object.assign({}, p, { href: '/money/reports?kind=monthly&year=' + p.month.slice(0, 4) + '&month=' + Number(p.month.slice(5, 7)) }); }) }) %>
+  </section>
+<% } -%>
+<% if (stock) { -%>
+  <section class="card flush">
+    <div class="card-head">
+      <h2>Low stock</h2>
+      <a href="/inventory?status=reorder">View all</a>
+    </div>
+<% if (!reorder.length) { -%>
+    <p class="empty"><%= stock.items ? 'Everything is above its reorder level.' : 'No inventory items yet.' %> <% if (!stock.items) { %><a href="/inventory/new">Add an item</a> or <a href="/inventory/import">import a spreadsheet</a>.<% } %></p>
+<% } else { -%>
+    <ul class="rows">
+<% reorder.forEach(function (item) { -%>
+      <li>
+        <div class="row-main">
+          <a href="/inventory/<%= item.id %>"><%= item.name %></a>
+          <div><%= item.sku %><% if (item.supplier) { %> · <%= item.supplier %><% } %></div>
+        </div>
+        <div class="row-side">
+          <strong class="<%= item.quantity <= 0 ? 'bad' : '' %>"><%= item.quantity %> left</strong>
+          <span class="muted">reorder at <%= item.reorder_level %></span>
+        </div>
+      </li>
+<% }) -%>
+    </ul>
+<% } -%>
+  </section>
+<% } -%>
+</div>
+
+<% if (upcoming.length) { -%>
+<section class="card flush">
+  <div class="card-head">
+    <h2>Coming up in the next 2 weeks</h2>
+    <a href="/money/recurring">Recurring</a>
+  </div>
+  <ul class="rows">
+<% upcoming.forEach(function (u) { -%>
+    <li>
+      <div class="row-main">
+        <a href="/money/recurring"><%= u.title || 'Recurring payment' %></a>
+        <div><%= fmtDate(u.date) %></div>
+      </div>
+      <div class="row-side">
+        <strong class="<%= u.type === 'income' ? 'good' : '' %>"><%= u.type === 'income' ? '+' : '−' %><%= money(u.amount) %></strong>
+      </div>
+    </li>
+<% }) -%>
+  </ul>
+</section>
+<% } -%>
 
 <section class="card">
   <h2>Open jobs by status</h2>

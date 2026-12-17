@@ -1,0 +1,186 @@
+<%- include('../partials/top') %>
+<%
+  var kb = function (bytes) { return bytes >= 1048576 ? (bytes / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(bytes / 1024)) + ' KB'; };
+  var signed = function (n) { return (n > 0 ? '+' : n < 0 ? '−' : '') + numberText(Math.abs(n)); };
+-%>
+<header class="page-head">
+  <div>
+    <a class="crumb" href="/inventory"><%- icon('back', 14) %> Inventory</a>
+    <h1>
+      <%= item.name %>
+<% if (item.out_of_stock) { -%>
+      <span class="pill inv-out">Out of stock</span>
+<% } else if (item.needs_reorder) { -%>
+      <span class="pill inv-reorder">Reorder</span>
+<% } else { -%>
+      <span class="pill inv-ok">In stock</span>
+<% } -%>
+    </h1>
+    <p class="sub">SKU <strong><%= item.sku %></strong><% if (item.category) { %> · <%= item.category %><% } %><% if (item.location) { %> · <%= item.location %><% } %></p>
+  </div>
+  <div class="actions">
+    <a class="btn" href="/inventory/<%= item.id %>/edit"><%- icon('edit', 16) %> Edit</a>
+    <a class="btn" href="/inventory/new?copy=<%= item.id %>"><%- icon('copy', 16) %> Duplicate</a>
+  </div>
+</header>
+
+<section class="stats inv-item-stats" aria-label="Stock">
+  <div class="stat">
+    <span class="stat-label"><%- icon('box', 16) %> In stock</span>
+    <span class="stat-value<%= item.needs_reorder ? ' bad' : '' %>"><%= numberText(item.quantity) %></span>
+    <span class="stat-note">reorder at <%= numberText(item.reorder_level) %></span>
+  </div>
+  <div class="stat">
+    <span class="stat-label"><%- icon('cash', 16) %> Unit cost</span>
+    <span class="stat-value"><%= money(item.unit_cost) %></span>
+    <span class="stat-note">sells for <%= money(item.unit_price) %></span>
+  </div>
+  <div class="stat">
+    <span class="stat-label"><%- icon('wallet', 16) %> Total value</span>
+    <span class="stat-value"><%= money(item.total_value) %></span>
+    <span class="stat-note">quantity × unit cost</span>
+  </div>
+</section>
+
+<div class="cols main-side">
+  <div>
+    <section class="card" id="adjust">
+      <h2>Adjust stock</h2>
+      <form class="inv-adjust" method="post" action="/inventory/<%= item.id %>/adjust" data-inv-adjust>
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <div class="inv-modes" role="radiogroup" aria-label="Type of change">
+          <label class="inv-mode"><input type="radio" name="mode" value="add"<%= mode === 'add' ? ' checked' : '' %>> <span><%- icon('plus', 15) %> Receive</span></label>
+          <label class="inv-mode"><input type="radio" name="mode" value="remove"<%= mode === 'remove' ? ' checked' : '' %>> <span><%- icon('expense', 15) %> Remove</span></label>
+          <label class="inv-mode"><input type="radio" name="mode" value="set"<%= mode === 'set' ? ' checked' : '' %>> <span><%- icon('adjust', 15) %> Set count</span></label>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="amount" data-inv-amount-label><%= mode === 'remove' ? 'Quantity to remove' : mode === 'set' ? 'Counted quantity' : 'Quantity received' %></label>
+            <input type="text" inputmode="decimal" id="amount" name="amount" required autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="adjust-note">Note <span class="muted">(optional)</span></label>
+            <input type="text" id="adjust-note" name="note" maxlength="300" placeholder="e.g. PO number, reason" autocomplete="off">
+          </div>
+        </div>
+<% if (canRecordExpense) { -%>
+        <div class="inv-expense" data-inv-expense<%- mode === 'add' ? '' : ' hidden' %>>
+          <label class="check"><input type="checkbox" name="record_expense" value="1" data-inv-expense-check> Also record the cost as an expense</label>
+          <div class="field inv-expense-cost" data-inv-expense-cost hidden>
+            <label for="adjust-cost">Cost per unit (<%= shop.currency %>)</label>
+            <input type="text" inputmode="decimal" id="adjust-cost" name="unit_cost" value="<%= item.unit_cost ? inputAmount(item.unit_cost) : '' %>" placeholder="0.00" autocomplete="off">
+          </div>
+        </div>
+<% } -%>
+        <div class="form-actions">
+          <button class="btn btn-primary" type="submit">Save stock change</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="card flush">
+      <div class="card-head">
+        <h2>Stock history</h2>
+        <a href="/inventory/activity?q=<%= encodeURIComponent(item.sku) %>">All activity</a>
+      </div>
+<% if (movements.length === 0) { -%>
+      <p class="empty">No stock changes yet.</p>
+<% } else { -%>
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>When</th>
+              <th>Type</th>
+              <th class="right">Change</th>
+              <th class="right">On hand after</th>
+              <th class="hide-sm">Note</th>
+            </tr>
+          </thead>
+          <tbody>
+<% movements.forEach(function (m) { -%>
+            <tr>
+              <td class="nowrap muted"><%= fmtDateTime(m.created_at) %></td>
+              <td><span class="pill inv-kind-<%= m.kind %>"><%= kinds[m.kind] || m.kind %></span></td>
+              <td class="right num <%= m.change > 0 ? 'inv-up' : m.change < 0 ? 'inv-down' : '' %>"><%= signed(m.change) %></td>
+              <td class="right num"><%= numberText(m.quantity_after) %></td>
+              <td class="hide-sm inv-note"><%= m.note %><% if (m.invoice_id) { %><%= m.note ? ' · ' : '' %><a href="/invoices/<%= m.invoice_id %>">Invoice <%= m.invoice_number || '#' + m.invoice_id %></a><% } %></td>
+            </tr>
+<% }) -%>
+          </tbody>
+        </table>
+      </div>
+<% } -%>
+    </section>
+  </div>
+
+  <aside>
+    <section class="card">
+      <h2>Details</h2>
+      <dl class="details">
+        <dt>Category</dt>
+        <dd><%= item.category || '—' %></dd>
+        <dt>Location</dt>
+        <dd><%= item.location || '—' %></dd>
+        <dt>Supplier</dt>
+        <dd><%= item.supplier || '—' %></dd>
+        <dt>Unit price</dt>
+        <dd><%= money(item.unit_price) %></dd>
+        <dt>Added</dt>
+        <dd><%= fmtDateTime(item.created_at) %></dd>
+      </dl>
+<% if (item.notes) { -%>
+      <p class="pre inv-notes"><%= item.notes %></p>
+<% } -%>
+    </section>
+
+    <section class="card">
+      <h2>Links &amp; datasheet</h2>
+      <ul class="inv-links">
+        <li>
+          <span class="muted">Supplier website</span>
+<% if (item.supplier_url) { -%>
+          <a href="<%= item.supplier_url %>" target="_blank" rel="noopener noreferrer"><%- icon('external', 14) %> <%= item.supplier_url.replace(/^https?:\/\//, '') %></a>
+<% } else { -%>
+          <span>—</span>
+<% } -%>
+        </li>
+        <li>
+          <span class="muted">Datasheet link</span>
+<% if (item.datasheet_url) { -%>
+          <a href="<%= item.datasheet_url %>" target="_blank" rel="noopener noreferrer"><%- icon('link', 14) %> <%= item.datasheet_url.replace(/^https?:\/\//, '') %></a>
+<% } else { -%>
+          <span>—</span>
+<% } -%>
+        </li>
+        <li>
+          <span class="muted">Datasheet file</span>
+<% if (item.datasheet_file) { -%>
+          <a href="/inventory/<%= item.id %>/datasheet" target="_blank"><%- icon('file', 14) %> <%= item.datasheet_file %></a>
+          <span class="muted"><%= kb(item.datasheet_size) %> · <a href="/inventory/<%= item.id %>/datasheet?download=1">Download</a></span>
+<% } else { -%>
+          <span>No file attached</span>
+<% } -%>
+        </li>
+      </ul>
+      <form class="inv-upload" method="post" action="/inventory/<%= item.id %>/datasheet?_csrf=<%= encodeURIComponent(csrfToken) %>" enctype="multipart/form-data" data-inv-upload>
+        <input type="file" name="file" id="datasheet-file" hidden data-inv-upload-file>
+        <button class="btn btn-sm" type="button" data-inv-upload-pick><%- icon('clip', 15) %> <%= item.datasheet_file ? 'Replace file…' : 'Attach file…' %></button>
+        <noscript><button class="btn btn-sm" type="submit">Upload</button></noscript>
+      </form>
+      <p class="hint">A PDF or picture, up to 25 MB. It is kept inside Office Manager.</p>
+<% if (item.datasheet_file) { -%>
+      <form method="post" action="/inventory/<%= item.id %>/datasheet/delete" data-confirm="Remove the attached datasheet file?">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <button class="link-btn danger" type="submit">Remove file</button>
+      </form>
+<% } -%>
+    </section>
+
+    <form method="post" action="/inventory/<%= item.id %>/delete" data-confirm="Delete <%= item.sku %> (<%= item.name %>)? Its stock history is kept in the activity log.">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <button class="btn btn-ghost btn-danger btn-sm" type="submit"><%- icon('trash', 15) %> Delete item</button>
+    </form>
+  </aside>
+</div>
+<%- include('../partials/bottom') %>

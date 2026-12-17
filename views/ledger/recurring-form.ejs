@@ -1,0 +1,143 @@
+<%- include('../partials/top', { narrow: true }) %>
+<%
+  var isIncome = rule.type === 'income';
+  var action = rule.id ? '/money/recurring/' + rule.id : '/money/recurring';
+  var endsOnDate = Boolean(rule.end_date);
+-%>
+<header class="page-head">
+  <div>
+    <a class="crumb" href="/money/recurring"><%- icon('back', 14) %> Recurring</a>
+    <h1><%= title %></h1>
+<% if (rule.id) { -%>
+    <p class="sub"><%= rule.describe %></p>
+<% } -%>
+  </div>
+</header>
+
+<% if (rule.id && rule.posted) { -%>
+<div class="notice">
+  <div>
+    <strong><%= plural(rule.posted, 'payment') %> recorded so far.</strong>
+    Changes apply to future payments only. To fix a past one, change it under <a href="/money?period=all&amp;q=<%= encodeURIComponent(rule.title) %>">Income &amp; expenses</a>.
+  </div>
+</div>
+<% } -%>
+
+<form class="card" method="post" action="<%= action %>" data-money-form>
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+<% if (error) { -%>
+  <div class="form-error" role="alert"><%= error %></div>
+<% } -%>
+
+  <div class="field">
+    <span class="label">Type</span>
+    <div class="type-toggle" role="radiogroup" aria-label="Type">
+      <label class="type-option type-expense">
+        <input type="radio" name="type" value="expense"<%= !isIncome ? ' checked' : '' %> data-type-radio>
+        <span><%- icon('expense', 16) %> Expense</span>
+      </label>
+      <label class="type-option type-income">
+        <input type="radio" name="type" value="income"<%= isIncome ? ' checked' : '' %> data-type-radio>
+        <span><%- icon('income', 16) %> Income</span>
+      </label>
+    </div>
+  </div>
+
+  <div class="field">
+    <label for="description">Name</label>
+    <input type="text" id="description" name="description" value="<%= rule.description %>" maxlength="200" placeholder="e.g. Shop rent, Phone line, Accounting software" autocomplete="off"<%= rule.id ? '' : ' autofocus' %>>
+  </div>
+
+  <div class="field-row">
+    <div class="field">
+      <label for="amount">Amount each time</label>
+      <input type="text" id="amount" name="amount" value="<%= rule.amount_input %>" inputmode="decimal" placeholder="0.00" required autocomplete="off">
+    </div>
+    <div class="field">
+      <label for="category_id">Category</label>
+      <select id="category_id" name="category_id" data-category-select>
+<% ['income', 'expense'].forEach(function (type) { -%>
+        <optgroup label="<%= type === 'income' ? 'Income' : 'Expenses' %>" data-type="<%= type %>"<%= type !== rule.type ? ' hidden disabled' : '' %>>
+<% categories.filter(function (c) { return c.type === type; }).forEach(function (c) { -%>
+          <option value="<%= c.id %>"<%= String(c.id) === String(rule.category_id) ? ' selected' : '' %>><%= c.icon %> <%= c.name %></option>
+<% }) -%>
+        </optgroup>
+<% }) -%>
+      </select>
+    </div>
+  </div>
+
+  <div class="field-row">
+    <div class="field">
+      <label for="frequency">How often</label>
+      <select id="frequency" name="frequency">
+<% frequencies.forEach(function (fr) { -%>
+        <option value="<%= fr.key %>"<%= fr.key === rule.frequency ? ' selected' : '' %>><%= fr.label %></option>
+<% }) -%>
+      </select>
+    </div>
+    <div class="field">
+      <label for="start_date">First payment date</label>
+      <input type="date" id="start_date" name="start_date" value="<%= rule.start_date %>" required data-start-date>
+      <p class="hint" data-past-hint hidden>Payments from this date up to today are recorded right away.</p>
+    </div>
+  </div>
+
+  <div class="field">
+    <span class="label">Ends</span>
+    <div class="ends-row">
+      <label class="check"><input type="radio" name="ends" value="never"<%= endsOnDate ? '' : ' checked' %> data-ends> Never</label>
+      <label class="check"><input type="radio" name="ends" value="date"<%= endsOnDate ? ' checked' : '' %> data-ends> On a date</label>
+      <input type="date" name="end_date" value="<%= rule.end_date %>" aria-label="Last payment on or before" data-end-date<%= endsOnDate ? '' : ' disabled' %>>
+    </div>
+    <p class="hint">The last payment is on or before this date.</p>
+  </div>
+
+  <div class="field-row">
+    <div class="field">
+      <label for="vendor" data-vendor-label data-label-income="Customer / payer" data-label-expense="Vendor / payee"><%= isIncome ? 'Customer / payer' : 'Vendor / payee' %></label>
+      <input type="text" id="vendor" name="vendor" value="<%= rule.vendor %>" maxlength="120" list="vendor-list" autocomplete="off">
+      <datalist id="vendor-list">
+<% vendors.forEach(function (v) { -%>
+        <option value="<%= v %>">
+<% }) -%>
+      </datalist>
+    </div>
+    <div class="field">
+      <label for="payment_method">Payment method</label>
+      <select id="payment_method" name="payment_method">
+        <option value="">—</option>
+<% paymentMethods.forEach(function (m) { -%>
+        <option<%= m === rule.payment_method ? ' selected' : '' %>><%= m %></option>
+<% }) -%>
+      </select>
+    </div>
+  </div>
+
+  <div class="field">
+    <label for="notes">Notes</label>
+    <textarea id="notes" name="notes" maxlength="2000" rows="2"><%= rule.notes %></textarea>
+  </div>
+
+  <div class="form-actions">
+    <button class="btn btn-primary" type="submit"><%= rule.id ? 'Save changes' : 'Start recording' %></button>
+    <a class="btn btn-ghost" href="/money/recurring">Cancel</a>
+  </div>
+</form>
+
+<% if (rule.id) { -%>
+<div class="danger-zone">
+<% if (!rule.finished) { -%>
+  <form method="post" action="/money/recurring/<%= rule.id %>/<%= rule.active ? 'pause' : 'resume' %>">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <input type="hidden" name="back" value="/money/recurring/<%= rule.id %>/edit">
+    <button class="btn" type="submit"><%- icon(rule.active ? 'pause' : 'play', 16) %> <%= rule.active ? 'Pause' : 'Resume' %></button>
+  </form>
+<% } -%>
+  <form method="post" action="/money/recurring/<%= rule.id %>/delete" data-confirm="Stop “<%= rule.title %>” and delete this recurring rule?<%= rule.posted ? ' The ' + plural(rule.posted, 'payment') + ' already recorded will be kept.' : '' %>">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <button class="btn btn-danger" type="submit"><%- icon('trash', 16) %> Delete</button>
+  </form>
+</div>
+<% } -%>
+<%- include('../partials/bottom') %>

@@ -1,18 +1,25 @@
 'use strict';
 
-// Fills an EMPTY database with made-up customers, jobs and invoices so you can
-// click around and see how the app works:  npm run seed
+// Fills an EMPTY database with made-up customers, jobs, invoices, stock and
+// income/expenses so you can click around and see how the app works:
+//   npm run seed
 const path = require('node:path');
 const { openDatabase } = require('../src/db');
 const { createSettings } = require('../src/settings');
 const { createInvoiceModel } = require('../src/invoice-model');
 const { today: todayIn, addDays } = require('../src/dates');
 const { insertCustomer } = require('../src/routes/customers');
+const { createInventoryModel } = require('../src/inventory/model');
+const { createLedgerModel } = require('../src/ledger/model');
+const { createLinks } = require('../src/links');
 
-const dbFile = process.env.DATABASE_FILE || path.join(__dirname, '..', 'data', 'rds.db');
+const dbFile = process.env.DATABASE_FILE || path.join(__dirname, '..', 'data', 'office.db');
 const db = openDatabase(dbFile);
 const settings = createSettings(db);
 const invoices = createInvoiceModel({ db, settings });
+const inventory = createInventoryModel({ db, settings });
+const ledger = createLedgerModel({ db, settings });
+const links = createLinks({ db, settings, invoices, inventory, ledger });
 
 if (db.get('SELECT COUNT(*) AS n FROM customers').n > 0) {
   console.error('This database already has customers in it, so no demo data was added.');
@@ -35,6 +42,25 @@ const customers = [
   ['Hannah Schmidt', '(555) 126-5540', 'hannah.schmidt@example.com', '92 Lakeview Drive, Apt 3B\nSpringfield, IL 62711', ''],
   ['Oakwood Dental Clinic', '(555) 700-1200', 'office@oakwooddental.example.com', '2100 Oakwood Boulevard, Suite 12\nSpringfield, IL 62702', 'Business account. Ask for Karen at the front desk.'],
 ].map(([name, phone, email, address, notes]) => insertCustomer(db, { name, phone, email, address, notes }));
+
+// [sku, name, category, location, supplier, quantity, reorder level, cost, price]
+const stock = Object.fromEntries(
+  [
+    ['BAT-IPAD-A5', 'iPad Air 5 replacement battery', 'Batteries', 'Shelf A1', 'PartsHub', 4, 2, '32.00', '64.00'],
+    ['KB-T14-US', 'ThinkPad T14 keyboard (US layout)', 'Keyboards', 'Shelf B2', 'LapParts Direct', 2, 1, '41.50', '89.00'],
+    ['FLEX-MBA-M1', 'MacBook Air M1 display flex cable', 'Cables', 'Drawer 3', 'PartsHub', 3, 2, '18.00', '45.00'],
+    ['SSD-500-SATA', '500GB SATA SSD', 'Storage', 'Shelf C1', 'TechWholesale', 6, 3, '29.00', '59.00'],
+    ['PORT-S22-USBC', 'Galaxy S22 USB-C charging port board', 'Phone parts', 'Drawer 1', 'MobileFix Supply', 1, 3, '9.50', '28.00'],
+    ['SCR-IP13-OLED', 'iPhone 13 OLED screen assembly', 'Screens', 'Drawer 1', 'MobileFix Supply', 2, 2, '78.00', '159.00'],
+    ['LED-QN55-KIT', 'Samsung 55" LED backlight strip kit', 'TV parts', 'Shelf D1', 'TechWholesale', 0, 1, '46.00', '95.00'],
+    ['POT-ALPS-50K', 'Alps 50k dual volume potentiometer', 'Audio parts', 'Drawer 5', 'AudioSpares', 5, 2, '6.20', '18.00'],
+    ['PASTE-MX4', 'Thermal paste 4g', 'Consumables', 'Bench', 'TechWholesale', 9, 4, '7.00', '12.00'],
+    ['FLUX-NC-10', 'No-clean flux pen', 'Consumables', 'Bench', 'AudioSpares', 3, 2, '5.50', ''],
+  ].map(([sku, name, category, location, supplier, quantity, reorder_level, unit_cost, unit_price]) => [
+    sku,
+    inventory.create({ sku, name, category, location, supplier, quantity, reorder_level, unit_cost, unit_price }),
+  ])
+);
 
 function addJob(customerIndex, device_type, brand_model, serial_number, problem, receivedDaysAgo, steps) {
   const created = at(receivedDaysAgo, 0);
@@ -79,7 +105,13 @@ function addInvoice(job, { issuedDaysAgo, dueInDays = 14, items, discount, notes
       discount_value: discount ? discount[1] : 0,
       notes,
     },
-    items.map(([kind, description, quantity, unit_price]) => ({ kind, description, quantity, unit_price }))
+    items.map(([kind, description, quantity, unit_price, sku]) => ({
+      kind,
+      description,
+      quantity,
+      unit_price,
+      item_id: sku ? stock[sku] : null,
+    }))
   );
   if (sent) invoices.setStatus(id, 'sent');
   for (const [daysAgo, method, amount] of payments) {
@@ -129,7 +161,7 @@ db.transaction(() => {
     discount: ['percent', 10],
     notes: 'Battery replaced and tested for 24 hours. 90-day warranty on parts and labor.',
     items: [
-      ['part', 'iPad Air replacement battery', 1, 6400],
+      ['part', 'iPad Air replacement battery', 1, 6400, 'BAT-IPAD-A5'],
       ['labor', 'Battery replacement', 1, 7500],
     ],
   });
@@ -143,7 +175,7 @@ db.transaction(() => {
   addInvoice(ready2, {
     issuedDaysAgo: 1,
     items: [
-      ['part', 'ThinkPad T14 keyboard (US layout)', 1, 8900],
+      ['part', 'ThinkPad T14 keyboard (US layout)', 1, 8900, 'KB-T14-US'],
       ['labor', 'Keyboard replacement and liquid damage cleaning', 1.5, 6000],
     ],
   });
@@ -158,7 +190,7 @@ db.transaction(() => {
     issuedDaysAgo: 29,
     sent: true,
     items: [
-      ['part', 'Display flex cable', 1, 4500],
+      ['part', 'Display flex cable', 1, 4500, 'FLEX-MBA-M1'],
       ['labor', 'Display cable replacement', 1, 9000],
     ],
     payments: [[28, 'card', 14614]],
@@ -176,7 +208,7 @@ db.transaction(() => {
     dueInDays: 14,
     sent: true,
     items: [
-      ['part', '500GB SATA SSD', 1, 5900],
+      ['part', '500GB SATA SSD', 1, 5900, 'SSD-500-SATA'],
       ['labor', 'Drive clone and Windows tune-up', 2, 6000],
     ],
   });
@@ -190,7 +222,7 @@ db.transaction(() => {
     issuedDaysAgo: 5,
     sent: true,
     items: [
-      ['part', 'USB-C charging port board', 1, 2800],
+      ['part', 'USB-C charging port board', 1, 2800, 'PORT-S22-USBC'],
       ['labor', 'Charging port replacement', 1, 6500],
     ],
     payments: [[4, 'cash', 10067]],
@@ -210,6 +242,93 @@ db.transaction(() => {
   });
 });
 
+// Day-to-day money: stock bought, bills and some sales that were not repairs.
+db.transaction(() => {
+  const cat = (type, name) => (ledger.categoryByName(type, name) || ledger.fallbackCategory(type)).id;
+  const spend = (daysAgo, category, amount, description, vendor, method = 'Debit card') =>
+    ledger.createTransaction({
+      type: 'expense',
+      category_id: cat('expense', category),
+      amount,
+      date: ago(daysAgo),
+      description,
+      vendor,
+      payment_method: method,
+    });
+  const earn = (daysAgo, category, amount, description, vendor, method = 'Cash') =>
+    ledger.createTransaction({
+      type: 'income',
+      category_id: cat('income', category),
+      amount,
+      date: ago(daysAgo),
+      description,
+      vendor,
+      payment_method: method,
+    });
+
+  // Restocking goes through the same path as Inventory → Receive stock.
+  const receive = (daysAgo, sku, quantity, unitCost) => {
+    const { movementId } = inventory.changeStock(stock[sku], quantity, { kind: 'received', note: 'Demo restock' });
+    links.recordStockPurchase({
+      item: inventory.get(stock[sku]),
+      quantity,
+      unitCost,
+      movementId,
+      date: ago(daysAgo),
+      note: 'Demo restock',
+    });
+  };
+  receive(40, 'SSD-500-SATA', 4, 2900);
+  receive(33, 'PASTE-MX4', 6, 700);
+  receive(12, 'SCR-IP13-OLED', 2, 7800);
+
+  for (const daysAgo of [95, 65, 35, 5]) {
+    spend(daysAgo, 'Rent & Lease', 145000, 'Shop rent', 'Maple Street Properties', 'Bank transfer');
+  }
+  for (const daysAgo of [80, 50, 20]) {
+    spend(daysAgo, 'Utilities', 18000 + daysAgo * 37, 'Electricity', 'Springfield Power & Light');
+    spend(daysAgo + 3, 'Telephone & Internet', 8999, 'Shop internet and phone line', 'FiberNet');
+  }
+  spend(58, 'Software & Subscriptions', 2400, 'Accounting software', 'BooksOnline', 'Credit card');
+  spend(27, 'Equipment & Tools', 34900, 'Hot air rework station', 'ToolDepot', 'Credit card');
+  spend(16, 'Advertising & Marketing', 12000, 'Flyers and local paper ad', 'Springfield Gazette');
+  spend(9, 'Office Supplies', 4685, 'Labels, receipt paper, toner', 'OfficeMart');
+  spend(3, 'Shipping & Postage', 1840, 'Return shipping for a mail-in repair', 'Postal Service');
+
+  earn(70, 'Sales Revenue', 24900, 'Refurbished laptop sale', 'Walk-in customer', 'Card');
+  earn(44, 'Sales Revenue', 3500, 'Phone cases and chargers', 'Walk-in customers');
+  earn(21, 'Service Income', 15000, 'On-site network setup', 'Oakwood Dental Clinic', 'Bank transfer');
+  earn(6, 'Sales Revenue', 18900, 'Refurbished tablet sale', 'Walk-in customer', 'Card');
+
+  ledger.saveRecurring(
+    {
+      category_id: cat('expense', 'Rent & Lease'),
+      amount: 145000,
+      description: 'Shop rent',
+      vendor: 'Maple Street Properties',
+      payment_method: 'Bank transfer',
+      frequency: 'monthly',
+      start_date: addDays(today, 25),
+    },
+    today
+  );
+  ledger.saveRecurring(
+    {
+      category_id: cat('expense', 'Telephone & Internet'),
+      amount: 8999,
+      description: 'Shop internet and phone line',
+      vendor: 'FiberNet',
+      payment_method: 'Debit card',
+      frequency: 'monthly',
+      start_date: addDays(today, 7),
+    },
+    today
+  );
+});
+
 const count = (table) => db.get(`SELECT COUNT(*) AS n FROM ${table}`).n;
-console.log(`Demo data added: ${count('customers')} customers, ${count('jobs')} jobs and ${count('invoices')} invoices.`);
+console.log(
+  `Demo data added: ${count('customers')} customers, ${count('jobs')} jobs, ${count('invoices')} invoices, ` +
+    `${count('inventory_items')} stock items and ${count('ledger_transactions')} income/expense entries.`
+);
 db.close();

@@ -1,0 +1,82 @@
+<%- include('../partials/top') %>
+<%
+  var signed = function (n) { return (n > 0 ? '+' : n < 0 ? '−' : '') + numberText(Math.abs(n)); };
+  var kindUrl = function (k) {
+    var parts = [];
+    if (k) parts.push('kind=' + k);
+    if (q) parts.push('q=' + encodeURIComponent(q));
+    return '/inventory/activity' + (parts.length ? '?' + parts.join('&') : '');
+  };
+-%>
+<header class="page-head">
+  <div>
+    <h1>Stock activity</h1>
+    <p class="sub">Every change to a stock count: received, removed, counted, sold on an invoice, imported or edited.</p>
+  </div>
+  <div class="actions">
+    <a class="btn" href="/inventory/export.xlsx"><%- icon('download', 16) %> Export to Excel</a>
+  </div>
+</header>
+
+<div class="toolbar">
+  <nav class="chips" aria-label="Filter by type">
+    <a class="chip<%= kind ? '' : ' active' %>" href="<%= kindUrl('') %>">All</a>
+<% Object.keys(kinds).forEach(function (k) { -%>
+    <a class="chip<%= kind === k ? ' active' : '' %>" href="<%= kindUrl(k) %>"><%= kinds[k] %></a>
+<% }) -%>
+  </nav>
+  <form class="search" method="get" action="/inventory/activity" role="search">
+<% if (kind) { -%>
+    <input type="hidden" name="kind" value="<%= kind %>">
+<% } -%>
+    <%- icon('search', 16) %>
+    <input type="search" name="q" value="<%= q %>" placeholder="Search activity" aria-label="Search activity">
+  </form>
+</div>
+
+<section class="card flush">
+<% if (movements.length === 0) { -%>
+  <div class="empty">
+    <strong><%= q || kind ? 'Nothing matches' : 'No stock activity yet' %></strong>
+    <%= q || kind ? 'Try another word or type.' : 'Changes to stock counts will be listed here.' %>
+  </div>
+<% } else { -%>
+  <div class="table-wrap">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>When</th>
+          <th>Item</th>
+          <th>Type</th>
+          <th class="right">Change</th>
+          <th class="right hide-sm">On hand after</th>
+          <th class="hide-sm">Note</th>
+        </tr>
+      </thead>
+      <tbody>
+<% movements.forEach(function (m) { -%>
+        <tr>
+          <td class="nowrap muted"><%= fmtDateTime(m.created_at) %></td>
+          <td>
+<% if (m.item_exists) { -%>
+            <a href="/inventory/<%= m.item_id %>"><strong><%= m.sku %></strong></a>
+<% } else { -%>
+            <strong><%= m.sku %></strong>
+<% } -%>
+            <div class="muted inv-sub"><%= m.item_name %></div>
+          </td>
+          <td><span class="pill inv-kind-<%= m.kind %>"><%= kinds[m.kind] || m.kind %></span></td>
+          <td class="right num <%= m.change > 0 ? 'inv-up' : m.change < 0 ? 'inv-down' : '' %>"><%= signed(m.change) %></td>
+          <td class="right num hide-sm"><%= numberText(m.quantity_after) %></td>
+          <td class="hide-sm inv-note"><%= m.note %><% if (m.invoice_id) { %><%= m.note ? ' · ' : '' %><a href="/invoices/<%= m.invoice_id %>">Invoice <%= m.invoice_number || '#' + m.invoice_id %></a><% } %></td>
+        </tr>
+<% }) -%>
+      </tbody>
+    </table>
+  </div>
+<% if (truncated) { -%>
+  <p class="table-note">Showing the latest <%= movements.length %> changes. Search to find older ones, or export to Excel for the full log.</p>
+<% } -%>
+<% } -%>
+</section>
+<%- include('../partials/bottom') %>

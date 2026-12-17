@@ -1,0 +1,38 @@
+<%- include('../partials/top') %>
+<header class="page-head">
+  <div>
+    <a class="crumb" href="/inventory"><%- icon('back', 14) %> Inventory</a>
+    <h1>Import from a spreadsheet</h1>
+    <p class="sub">You will see what changes before anything is saved.</p>
+  </div>
+</header>
+
+<form class="card" method="post" action="/inventory/import?_csrf=<%= encodeURIComponent(csrfToken) %>" enctype="multipart/form-data" data-busy-text="Reading the file…">
+<% if (error) { -%>
+  <div class="form-error" role="alert"><%= error %></div>
+<% } -%>
+  <p>
+    Choose an Excel (.xlsx) or CSV file. Columns are matched by their headings — the sheet needs at least
+    <strong>SKU</strong> and <strong>Item Name</strong>; Category, Location, Supplier, Quantity, Reorder Level,
+    Unit Cost, Unit Price, Notes, Supplier Website and Datasheet URL are picked up when present.
+  </p>
+  <div class="field">
+    <label for="file">File</label>
+    <input type="file" id="file" name="file" accept=".xlsx,.csv,.txt,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" required>
+  </div>
+  <fieldset class="field inv-radios">
+    <legend class="label">How to import</legend>
+    <label class="check"><input type="radio" name="mode" value="merge" checked> <span><strong>Merge</strong> — update items with matching SKUs and add new ones</span></label>
+    <label class="check"><input type="radio" name="mode" value="replace"> <span><strong>Replace</strong> — remove every current item, then import the file</span></label>
+  </fieldset>
+  <div class="form-actions">
+    <button class="btn btn-primary" type="submit"><%- icon('upload', 16) %> Preview import</button>
+    <a class="btn btn-ghost" href="/inventory">Cancel</a>
+  </div>
+</form>
+
+<section class="card">
+  <h2>Tip</h2>
+  <p class="muted">To fill in many items at once, <a href="/inventory/export.xlsx">export to Excel</a>, edit the sheet, and import it again with <strong>Merge</strong>.</p>
+</section>
+<%- include('../partials/bottom') %>

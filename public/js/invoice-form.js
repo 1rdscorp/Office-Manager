@@ -81,6 +81,7 @@
   function addRow(kind) {
     var row = template.content.firstElementChild.cloneNode(true);
     row.querySelector('.kind').value = kind;
+    if (kind === 'part') row.querySelector('.desc').placeholder = 'Description, or type to find a stock item';
     list.appendChild(row);
     renumber();
     recalc();
@@ -114,6 +115,166 @@
     if (row === all[all.length - 1]) addRow(row.querySelector('.kind').value);
     else all[all.indexOf(row) + 1].querySelector('.desc').focus();
   });
+
+  // ---- Picking parts from inventory --------------------------------------
+  // Typing in a part line's description searches the stock list. Choosing an
+  // item fills in the description and price and links the line to the item,
+  // so the part is taken out of stock when the invoice is sent.
+
+  var results = form.querySelector('[data-stock-results]');
+  var found = [];
+  var active = -1;
+  var openFor = null;
+  var timer = null;
+  var requestNo = 0;
+
+  function closeResults() {
+    if (!results) return;
+    results.hidden = true;
+    results.textContent = '';
+    found = [];
+    active = -1;
+    openFor = null;
+  }
+
+  function setActive(index) {
+    active = index;
+    Array.prototype.forEach.call(results.children, function (li, i) {
+      li.classList.toggle('active', i === index);
+      li.setAttribute('aria-selected', i === index ? 'true' : 'false');
+    });
+  }
+
+  function link(row, item) {
+    row.querySelector('.item-id').value = item ? item.id : '';
+    var tag = row.querySelector('[data-stock-tag]');
+    tag.hidden = !item;
+    tag.querySelector('[data-stock-sku]').textContent = item ? item.sku : '';
+    tag.title = item ? item.sku + ' · ' + item.name : '';
+  }
+
+  function choose(row, item) {
+    row.querySelector('.desc').value = item.name;
+    row.querySelector('.price').value = (item.unit_price / 100).toFixed(2);
+    var qty = row.querySelector('.qty');
+    if (!qty.value.trim()) qty.value = '1';
+    link(row, item);
+    closeResults();
+    recalc();
+    qty.focus();
+    qty.select();
+  }
+
+  function show(row, items) {
+    found = items;
+    active = -1;
+    results.textContent = '';
+    if (!items.length) {
+      closeResults();
+      return;
+    }
+    items.forEach(function (item, index) {
+      var li = document.createElement('li');
+      li.setAttribute('role', 'option');
+      var left = document.createElement('span');
+      var name = document.createElement('strong');
+      name.textContent = item.name;
+      var sku = document.createElement('span');
+      sku.className = 'sku';
+      sku.textContent = ' ' + item.sku;
+      left.appendChild(name);
+      left.appendChild(sku);
+      var right = document.createElement('span');
+      right.className = 'num' + (item.quantity <= 0 ? ' low' : '');
+      right.textContent = money(item.unit_price) + ' · ' + item.quantity + ' in stock';
+      li.appendChild(left);
+      li.appendChild(right);
+      li.addEventListener('mousedown', function (event) {
+        event.preventDefault(); // keep focus in the field
+        choose(row, items[index]);
+      });
+      results.appendChild(li);
+    });
+    var input = row.querySelector('.desc');
+    var box = input.getBoundingClientRect();
+    var parent = form.getBoundingClientRect();
+    results.style.left = box.left - parent.left + 'px';
+    results.style.top = box.bottom - parent.top + 4 + 'px';
+    results.style.width = Math.max(box.width, 320) + 'px';
+    results.hidden = false;
+    openFor = row;
+  }
+
+  function search(row) {
+    var q = row.querySelector('.desc').value.trim();
+    if (q.length < 2 || row.querySelector('.kind').value !== 'part') {
+      closeResults();
+      return;
+    }
+    var mine = ++requestNo;
+    fetch('/api/inventory/search?q=' + encodeURIComponent(q), { headers: { accept: 'application/json' } })
+      .then(function (res) {
+        return res.ok ? res.json() : [];
+      })
+      .then(function (items) {
+        if (mine === requestNo && document.activeElement === row.querySelector('.desc')) show(row, items || []);
+      })
+      .catch(function () {
+        closeResults();
+      });
+  }
+
+  if (results) {
+    form.style.position = 'relative';
+
+    list.addEventListener('input', function (event) {
+      if (!event.target.classList.contains('desc')) return;
+      var row = event.target.closest('[data-item]');
+      clearTimeout(timer);
+      timer = setTimeout(function () {
+        search(row);
+      }, 180);
+    });
+
+    list.addEventListener(
+      'keydown',
+      function (event) {
+        if (!openFor || !event.target.classList.contains('desc')) return;
+        if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+          event.preventDefault();
+          var n = found.length;
+          setActive(event.key === 'ArrowDown' ? (active + 1) % n : (active - 1 + n) % n);
+        } else if (event.key === 'Enter' && active >= 0) {
+          event.preventDefault();
+          event.stopImmediatePropagation();
+          choose(openFor, found[active]);
+        } else if (event.key === 'Escape') {
+          closeResults();
+        }
+      },
+      true
+    );
+
+    list.addEventListener('focusout', function () {
+      setTimeout(function () {
+        if (openFor && document.activeElement !== openFor.querySelector('.desc')) closeResults();
+      }, 120);
+    });
+
+    list.addEventListener('click', function (event) {
+      var unlink = event.target.closest('[data-unlink]');
+      if (unlink) link(unlink.closest('[data-item]'), null);
+    });
+
+    // Labor never comes from stock.
+    list.addEventListener('change', function (event) {
+      if (!event.target.classList.contains('kind')) return;
+      var row = event.target.closest('[data-item]');
+      if (event.target.value === 'labor') link(row, null);
+      row.querySelector('.desc').placeholder =
+        event.target.value === 'labor' ? 'Description' : 'Description, or type to find a stock item';
+    });
+  }
 
   renumber();
   recalc();

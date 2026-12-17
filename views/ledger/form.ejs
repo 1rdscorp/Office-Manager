@@ -1,0 +1,226 @@
+<%- include('../partials/top', { narrow: true }) %>
+<%
+  var owned = Boolean(t.payment_id);
+  var isIncome = t.type === 'income';
+  var action = t.id ? '/money/' + t.id : '/money';
+  var listUrl = '/money' + (t.date ? '?month=' + String(t.date).slice(0, 7) : '');
+-%>
+<header class="page-head">
+  <div>
+    <a class="crumb" href="<%= listUrl %>"><%- icon('back', 14) %> Income &amp; expenses</a>
+    <h1><%= title %></h1>
+  </div>
+<% if (t.id && !owned) { -%>
+  <div class="actions">
+    <form method="post" action="/money/<%= t.id %>/duplicate">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <button class="btn" type="submit" title="Make a copy dated today"><%- icon('copy', 16) %> Copy for today</button>
+    </form>
+  </div>
+<% } -%>
+</header>
+
+<% if (owned) { -%>
+<div class="notice">
+  <div>
+    <strong>Recorded from invoice <%= t.invoice_number || '' %></strong>
+    This is a payment on an invoice. To change the amount or date, change the payment on the invoice. You can still change the category and notes here.
+  </div>
+<% if (t.invoice_id) { -%>
+  <a class="btn" href="/invoices/<%= t.invoice_id %>">Open invoice</a>
+<% } -%>
+</div>
+<% } -%>
+
+<form class="card" method="post" action="<%= action %>?_csrf=<%= csrfToken %>" enctype="multipart/form-data" data-money-form>
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+<% if (error) { -%>
+  <div class="form-error" role="alert"><%= error %></div>
+<% } -%>
+
+<% if (!owned) { -%>
+  <div class="field">
+    <span class="label">Type</span>
+    <div class="type-toggle" role="radiogroup" aria-label="Type">
+      <label class="type-option type-expense">
+        <input type="radio" name="type" value="expense"<%= !isIncome ? ' checked' : '' %> data-type-radio>
+        <span><%- icon('expense', 16) %> Expense</span>
+      </label>
+      <label class="type-option type-income">
+        <input type="radio" name="type" value="income"<%= isIncome ? ' checked' : '' %> data-type-radio>
+        <span><%- icon('income', 16) %> Income</span>
+      </label>
+    </div>
+  </div>
+
+  <div class="field-row">
+    <div class="field">
+      <label for="amount">Amount</label>
+      <input type="text" id="amount" name="amount" value="<%= t.amount_input %>" inputmode="decimal" placeholder="0.00" required autocomplete="off"<%= t.id ? '' : ' autofocus' %>>
+    </div>
+    <div class="field">
+      <label for="date">Date</label>
+      <input type="date" id="date" name="date" value="<%= t.date %>" required>
+    </div>
+  </div>
+<% } else { -%>
+  <dl class="details">
+    <dt>Amount</dt><dd class="num good">+<%= money(t.amount) %></dd>
+    <dt>Date</dt><dd><%= fmtDate(t.date) %></dd>
+<% if (t.customer_name) { -%>
+    <dt>Customer</dt><dd><%= t.customer_name %></dd>
+<% } -%>
+    <dt>Paid with</dt><dd><%= t.payment_method || '—' %></dd>
+  </dl>
+<% } -%>
+
+  <div class="field">
+    <label for="category_id">Category</label>
+    <select id="category_id" name="category_id" data-category-select>
+<% ['income', 'expense'].forEach(function (type) { -%>
+      <optgroup label="<%= type === 'income' ? 'Income' : 'Expenses' %>" data-type="<%= type %>"<%= type !== t.type ? ' hidden disabled' : '' %>>
+<% categories.filter(function (c) { return c.type === type; }).forEach(function (c) { -%>
+        <option value="<%= c.id %>"<%= String(c.id) === String(t.category_id) ? ' selected' : '' %>><%= c.icon %> <%= c.name %></option>
+<% }) -%>
+      </optgroup>
+<% }) -%>
+    </select>
+    <p class="hint"><a href="/money/categories">Manage categories</a></p>
+  </div>
+
+<% if (!owned) { -%>
+  <div class="field">
+    <label for="description">Description</label>
+    <input type="text" id="description" name="description" value="<%= t.description %>" maxlength="200" placeholder="<%= isIncome ? 'e.g. Phone repair, cash sale' : 'e.g. Shop rent for March' %>" autocomplete="off" data-placeholder-income="e.g. Phone repair, cash sale" data-placeholder-expense="e.g. Shop rent for March">
+  </div>
+  <div class="field-row">
+    <div class="field">
+      <label for="vendor" data-vendor-label data-label-income="Customer / payer" data-label-expense="Vendor / payee"><%= isIncome ? 'Customer / payer' : 'Vendor / payee' %></label>
+      <input type="text" id="vendor" name="vendor" value="<%= t.vendor %>" maxlength="120" list="vendor-list" autocomplete="off">
+      <datalist id="vendor-list">
+<% vendors.forEach(function (v) { -%>
+        <option value="<%= v %>">
+<% }) -%>
+      </datalist>
+<% if (t.customer_name) { -%>
+      <p class="hint">Linked to customer <%= t.customer_name %>.</p>
+<% } -%>
+    </div>
+    <div class="field">
+      <label for="payment_method">Payment method</label>
+      <select id="payment_method" name="payment_method">
+        <option value="">—</option>
+<% var methods = paymentMethods.slice();
+   if (t.payment_method && methods.indexOf(t.payment_method) === -1) methods.push(t.payment_method);
+   methods.forEach(function (m) { -%>
+        <option<%= m === t.payment_method ? ' selected' : '' %>><%= m %></option>
+<% }) -%>
+      </select>
+    </div>
+  </div>
+<% } -%>
+
+  <div class="field">
+    <label for="notes">Notes</label>
+    <textarea id="notes" name="notes" maxlength="2000" rows="3" placeholder="Anything worth remembering"><%= t.notes %></textarea>
+  </div>
+
+<% if (!t.id) { -%>
+  <div class="field">
+    <label for="receipt">Receipt <span class="muted">(optional)</span></label>
+    <input type="file" id="receipt" name="receipt" accept="image/*,application/pdf" data-receipt-input>
+    <p class="hint" data-receipt-hint>A photo or PDF, up to 10 MB. Big photos are made smaller before they are sent.</p>
+  </div>
+<% } -%>
+
+<% if (!owned) { -%>
+<% if (t.recurring_id) { -%>
+  <p class="repeat-note"><%- icon('repeat', 15) %> This was recorded by a recurring rule<%= t.rule_frequency ? ' (' + t.rule_frequency + ')' : '' %>. <a href="/money/recurring/<%= t.recurring_id %>/edit">Change the rule</a> to change future payments.</p>
+<% } else { -%>
+  <fieldset class="repeat-box">
+    <label class="check">
+      <input type="checkbox" name="repeat" value="1"<%= t.repeat ? ' checked' : '' %> data-repeat-toggle>
+      Repeat this transaction
+    </label>
+    <div class="repeat-options" data-repeat-options<%= t.repeat ? '' : ' hidden' %>>
+      <div class="field-row">
+        <div class="field">
+          <label for="repeat_frequency">How often</label>
+          <select id="repeat_frequency" name="repeat_frequency">
+<% frequencies.forEach(function (fr) { -%>
+            <option value="<%= fr.key %>"<%= fr.key === t.repeat_frequency ? ' selected' : '' %>><%= fr.label %></option>
+<% }) -%>
+          </select>
+        </div>
+        <div class="field">
+          <label for="repeat_end">Last payment <span class="muted">(optional)</span></label>
+          <input type="date" id="repeat_end" name="repeat_end" value="<%= t.repeat_end %>">
+        </div>
+      </div>
+      <label class="check" data-missed<%= t.date && t.date < today ? '' : ' hidden' %>>
+        <input type="checkbox" name="record_missed" value="1"<%= t.record_missed ? ' checked' : '' %>>
+        Also record the payments between this date and today
+      </label>
+      <p class="hint">Office Manager records it for you on each date from now on. You can pause or change it under <a href="/money/recurring">Recurring</a>.</p>
+    </div>
+  </fieldset>
+<% } -%>
+<% } -%>
+
+  <div class="form-actions">
+    <button class="btn btn-primary" type="submit"><%= t.id ? 'Save changes' : (isIncome ? 'Add income' : 'Add expense') %></button>
+<% if (!t.id) { -%>
+    <button class="btn" type="submit" name="another" value="1">Save and add another</button>
+<% } -%>
+    <a class="btn btn-ghost" href="<%= listUrl %>">Cancel</a>
+  </div>
+</form>
+
+<% if (t.id) { -%>
+<section class="card" id="receipts">
+  <div class="card-head">
+    <h2>Receipts</h2>
+  </div>
+<% if (t.receipts && t.receipts.length) { -%>
+  <ul class="receipt-list">
+<% t.receipts.forEach(function (r) { -%>
+    <li>
+      <a href="/money/<%= t.id %>/receipts/<%= r.id %>" target="_blank" rel="noopener">
+<% if (/^image\//.test(r.mime) && !/hei[cf]/.test(r.mime)) { -%>
+        <img src="/money/<%= t.id %>/receipts/<%= r.id %>" alt="" loading="lazy">
+<% } else { -%>
+        <span class="receipt-file"><%- icon('file', 26) %></span>
+<% } -%>
+      </a>
+      <div class="receipt-meta">
+        <a href="/money/<%= t.id %>/receipts/<%= r.id %>" target="_blank" rel="noopener" class="clip"><%= r.name %></a>
+        <span class="muted small"><%= Math.max(1, Math.round(r.size / 1024)) %> KB</span>
+      </div>
+      <form method="post" action="/money/<%= t.id %>/receipts/<%= r.id %>/delete" data-confirm="Remove this receipt?">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <button class="btn btn-ghost btn-icon" type="submit" aria-label="Remove receipt"><%- icon('trash', 16) %></button>
+      </form>
+    </li>
+<% }) -%>
+  </ul>
+<% } else { -%>
+  <p class="muted">No receipts attached yet.</p>
+<% } -%>
+  <form class="receipt-add" method="post" action="/money/<%= t.id %>/receipts?_csrf=<%= csrfToken %>" enctype="multipart/form-data" data-receipt-form>
+    <input type="file" name="receipt" accept="image/*,application/pdf" required data-receipt-input aria-label="Receipt file">
+    <button class="btn" type="submit"><%- icon('upload', 16) %> Attach</button>
+  </form>
+  <p class="hint" data-receipt-hint>A photo or PDF, up to 10 MB.</p>
+</section>
+
+<% if (!owned) { -%>
+<form class="danger-zone" method="post" action="/money/<%= t.id %>/delete" data-confirm="Delete this <%= isIncome ? 'income' : 'expense' %> of <%= money(t.amount) %>? This cannot be undone.">
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <button class="btn btn-danger" type="submit"><%- icon('trash', 16) %> Delete transaction</button>
+<% if (t.account_name) { -%>
+  <span class="muted small">Imported from <%= t.account_name %>.</span>
+<% } -%>
+</form>
+<% } -%>
+<% } -%>
+<%- include('../partials/bottom') %>

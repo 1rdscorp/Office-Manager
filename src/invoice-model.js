@@ -16,6 +16,11 @@ const LIST_SQL = `
 const OVERDUE_SQL = `(i.status = 'sent' AND i.due_date < ? AND i.total > ${PAID_SQL})`;
 
 function createInvoiceModel({ db, settings }) {
+  // Other parts of Office Manager (stock, income) follow invoice changes.
+  // links.js fills these in: changed(id) runs after any change, inside the
+  // same database transaction; removing(id) runs just before a delete.
+  const hooks = { changed: () => {}, removing: () => {}, paymentAdded: () => {} };
+
   /** Adds the values that are worked out rather than stored. */
   function decorate(invoice, today) {
     invoice.balance = Math.max(0, invoice.total - invoice.paid);
@@ -70,6 +75,15 @@ function createInvoiceModel({ db, settings }) {
     invoice.items = db
       .all('SELECT * FROM invoice_items WHERE invoice_id = ? ORDER BY position, id', id)
       .map((item) => ({ ...item, line_total: lineTotal(item) }));
+    const skus = db.all(
+      `SELECT ii.id, it.sku, it.quantity AS stock FROM invoice_items ii
+       JOIN inventory_items it ON it.id = ii.item_id WHERE ii.invoice_id = ?`,
+      id
+    );
+    for (const row of skus) {
+      const item = invoice.items.find((i) => i.id === row.id);
+      if (item) Object.assign(item, { sku: row.sku, stock: row.stock });
+    }
     invoice.payments = db.all('SELECT * FROM payments WHERE invoice_id = ? ORDER BY paid_on, id', id);
     return invoice;
   }
@@ -165,42 +179,55 @@ function createInvoiceModel({ db, settings }) {
       );
       db.run('DELETE FROM invoice_items WHERE invoice_id = ?', id);
       items.forEach((item, position) => {
+        // Only parts can come from inventory, and only items that still exist.
+        const itemId =
+          item.kind === 'part' && item.item_id && db.get('SELECT id FROM inventory_items WHERE id = ?', item.item_id)
+            ? item.item_id
+            : null;
         db.run(
-          `INSERT INTO invoice_items (invoice_id, position, kind, description, quantity, unit_price)
-           VALUES (?, ?, ?, ?, ?, ?)`,
+          `INSERT INTO invoice_items (invoice_id, position, kind, description, quantity, unit_price, item_id)
+           VALUES (?, ?, ?, ?, ?, ?, ?)`,
           id,
           position,
           item.kind,
           item.description,
           item.quantity,
-          item.unit_price
+          item.unit_price,
+          itemId
         );
       });
       refreshStatus(id);
+      hooks.changed(id);
     });
   }
 
   function setStatus(id, status) {
-    db.run('UPDATE invoices SET status = ?, updated_at = ? WHERE id = ?', status, nowIso(), id);
+    db.transaction(() => {
+      db.run('UPDATE invoices SET status = ?, updated_at = ? WHERE id = ?', status, nowIso(), id);
+      hooks.changed(id);
+    });
   }
 
   /** Remember that the invoice was emailed; a draft becomes "sent". */
   function markEmailed(id, to) {
     const now = nowIso();
-    db.run(
-      `UPDATE invoices SET emailed_at = ?, emailed_to = ?, updated_at = ?,
-              status = CASE WHEN status = 'draft' THEN 'sent' ELSE status END
-       WHERE id = ?`,
-      now,
-      to,
-      now,
-      id
-    );
+    db.transaction(() => {
+      db.run(
+        `UPDATE invoices SET emailed_at = ?, emailed_to = ?, updated_at = ?,
+                status = CASE WHEN status = 'draft' THEN 'sent' ELSE status END
+         WHERE id = ?`,
+        now,
+        to,
+        now,
+        id
+      );
+      hooks.changed(id);
+    });
   }
 
   function addPayment(id, { amount, method, paid_on, note }) {
     db.transaction(() => {
-      db.run(
+      const result = db.run(
         'INSERT INTO payments (invoice_id, amount, method, paid_on, note, created_at) VALUES (?, ?, ?, ?, ?, ?)',
         id,
         amount,
@@ -210,6 +237,8 @@ function createInvoiceModel({ db, settings }) {
         nowIso()
       );
       refreshStatus(id);
+      hooks.paymentAdded(id, Number(result.lastInsertRowid));
+      hooks.changed(id);
     });
   }
 
@@ -217,11 +246,15 @@ function createInvoiceModel({ db, settings }) {
     db.transaction(() => {
       db.run('DELETE FROM payments WHERE id = ? AND invoice_id = ?', paymentId, id);
       refreshStatus(id);
+      hooks.changed(id);
     });
   }
 
   function remove(id) {
-    db.run('DELETE FROM invoices WHERE id = ?', id);
+    db.transaction(() => {
+      hooks.removing(id);
+      db.run('DELETE FROM invoices WHERE id = ?', id);
+    });
   }
 
   /** How many invoices are in each status, for the filter buttons. */
@@ -238,7 +271,20 @@ function createInvoiceModel({ db, settings }) {
     );
   }
 
-  return { list, load, counts, create, save, setStatus, markEmailed, addPayment, deletePayment, remove, deviceLine };
+  return {
+    hooks,
+    list,
+    load,
+    counts,
+    create,
+    save,
+    setStatus,
+    markEmailed,
+    addPayment,
+    deletePayment,
+    remove,
+    deviceLine,
+  };
 }
 
 module.exports = { createInvoiceModel };

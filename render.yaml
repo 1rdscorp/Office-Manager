@@ -1,0 +1,19 @@
+# One-click hosting on Render (https://render.com): New → Blueprint → pick this repository.
+# A persistent disk keeps your data between deploys. Choose a long password on first visit.
+services:
+  - type: web
+    name: office-manager
+    runtime: docker
+    plan: starter
+    healthCheckPath: /healthz
+    envVars:
+      - key: TRUST_PROXY
+        value: "1"
+      - key: COOKIE_SECURE
+        value: "1"
+      - key: DATABASE_FILE
+        value: /data/office.db
+    disk:
+      name: office-data
+      mountPath: /data
+      sizeGB: 1

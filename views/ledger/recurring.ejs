@@ -1,0 +1,116 @@
+<%- include('../partials/top') %>
+<%
+  var activeCount = rules.filter(function (r) { return r.active && !r.finished; }).length;
+-%>
+<header class="page-head">
+  <div>
+    <h1>Recurring</h1>
+    <p class="sub">Rent, subscriptions, wages and regular income, recorded for you on each date.</p>
+  </div>
+  <div class="actions">
+    <a class="btn" href="/money/recurring/new?type=income"><%- icon('income') %> Regular income</a>
+    <a class="btn btn-primary" href="/money/recurring/new?type=expense"><%- icon('plus') %> New recurring bill</a>
+  </div>
+</header>
+
+<section class="stats" aria-label="Summary">
+  <div class="stat">
+    <span class="stat-label"><%- icon('expense', 16) %> Fixed costs</span>
+    <span class="stat-value"><%= money(fixedExpense) %></span>
+    <span class="stat-note">per month, on average</span>
+  </div>
+  <div class="stat">
+    <span class="stat-label"><%- icon('income', 16) %> Regular income</span>
+    <span class="stat-value"><%= money(fixedIncome) %></span>
+    <span class="stat-note">per month, on average</span>
+  </div>
+  <div class="stat">
+    <span class="stat-label"><%- icon('calendar', 16) %> Bills due soon</span>
+    <span class="stat-value"><%= money(dueSoon) %></span>
+    <span class="stat-note">in the next 30 days</span>
+  </div>
+  <div class="stat">
+    <span class="stat-label"><%- icon('repeat', 16) %> Running</span>
+    <span class="stat-value"><%= activeCount %></span>
+    <span class="stat-note"><%= plural(rules.length - activeCount, 'paused or finished rule').replace(/^0 /, 'no ') %></span>
+  </div>
+</section>
+
+<% if (upcoming.length) { -%>
+<section class="card flush">
+  <div class="card-head pad">
+    <h2>Coming up in the next 30 days</h2>
+  </div>
+  <div class="table-wrap">
+    <table class="table compact">
+      <tbody>
+<% upcoming.forEach(function (u) { -%>
+        <tr data-href="/money/recurring/<%= u.rule.id %>/edit">
+          <td class="nowrap" style="width: 1%"><%= fmtDate(u.date) %></td>
+          <td><span class="cat-icon" aria-hidden="true"><%= u.rule.category_icon || '🏷' %></span> <%= u.title %></td>
+          <td class="muted hide-sm"><%= u.date === today ? 'today' : 'in ' + plural(daysBetween(today, u.date), 'day') %></td>
+          <td class="right num nowrap <%= u.type === 'income' ? 'good' : 'bad' %>"><%= u.type === 'income' ? '+' : '−' %><%= money(u.amount) %></td>
+        </tr>
+<% }) -%>
+      </tbody>
+    </table>
+  </div>
+</section>
+<% } -%>
+
+<section class="card flush">
+<% if (!rules.length) { -%>
+  <div class="empty">
+    <strong>No recurring payments yet</strong>
+    Add the bills that come round every week, month or year (rent, phone, software, insurance) and they are recorded for you. You can also tick “Repeat this transaction” when you add an expense.
+    <div><a class="btn btn-primary" href="/money/recurring/new?type=expense"><%- icon('plus') %> New recurring bill</a></div>
+  </div>
+<% } else { -%>
+  <div class="table-wrap">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th class="hide-sm">Category</th>
+          <th>Next</th>
+          <th class="right">Amount</th>
+          <th class="right hide-sm">Per month</th>
+          <th aria-label="Actions"></th>
+        </tr>
+      </thead>
+      <tbody>
+<% rules.forEach(function (r) {
+     var state = r.finished ? 'finished' : r.active ? 'active' : 'paused'; -%>
+        <tr data-href="/money/recurring/<%= r.id %>/edit"<%- state !== 'active' ? ' class="dim"' : '' %>>
+          <td>
+            <a class="strong" href="/money/recurring/<%= r.id %>/edit"><%= r.title %></a>
+<% if (state === 'paused') { %> <span class="pill st-draft">Paused</span><% } %>
+<% if (state === 'finished') { %> <span class="pill st-paid">Finished</span><% } %>
+            <div class="muted small"><%= r.describe %><%= r.end_date ? ' · until ' + fmtDate(r.end_date) : '' %> · <%= plural(r.posted, 'payment') %> so far</div>
+          </td>
+          <td class="hide-sm"><span class="cat-icon" aria-hidden="true"><%= r.category_icon || '🏷' %></span> <%= r.category_name || 'No category' %></td>
+          <td class="nowrap"><%= state === 'active' && r.next_date ? fmtDate(r.next_date) : '—' %></td>
+          <td class="right num nowrap <%= r.type === 'income' ? 'good' : 'bad' %>"><%= r.type === 'income' ? '+' : '−' %><%= money(r.amount) %></td>
+          <td class="right num hide-sm muted"><%= money(r.monthly) %></td>
+          <td class="right nowrap">
+            <div class="row-actions">
+<% if (!r.finished) { -%>
+              <form method="post" action="/money/recurring/<%= r.id %>/<%= r.active ? 'pause' : 'resume' %>">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <button class="btn btn-ghost btn-icon" type="submit" aria-label="<%= r.active ? 'Pause' : 'Resume' %>" title="<%= r.active ? 'Pause' : 'Resume' %>"><%- icon(r.active ? 'pause' : 'play', 16) %></button>
+              </form>
+<% } -%>
+              <form method="post" action="/money/recurring/<%= r.id %>/delete" data-confirm="Stop “<%= r.title %>” and delete this recurring rule?<%= r.posted ? ' The ' + plural(r.posted, 'payment') + ' already recorded will be kept.' : '' %>">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <button class="btn btn-ghost btn-icon" type="submit" aria-label="Delete" title="Delete"><%- icon('trash', 16) %></button>
+              </form>
+            </div>
+          </td>
+        </tr>
+<% }) -%>
+      </tbody>
+    </table>
+  </div>
+<% } -%>
+</section>
+<%- include('../partials/bottom') %>

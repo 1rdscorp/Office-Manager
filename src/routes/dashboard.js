@@ -2,9 +2,11 @@
 
 const express = require('express');
 const { OPEN_JOB_STATUSES, CLOSED_JOB_STATUS } = require('../constants');
-const { monthRange, formatMonth } = require('../dates');
+const { monthRange, formatMonth, addDays } = require('../dates');
 
-module.exports = function dashboardRoutes({ db, settings, invoices }) {
+module.exports = function dashboardRoutes({ db, settings, invoices, inventory, ledger }) {
+  const has = (obj, name) => obj && typeof obj[name] === 'function';
+
   const router = express.Router();
 
   router.get('/', (req, res) => {
@@ -39,7 +41,28 @@ module.exports = function dashboardRoutes({ db, settings, invoices }) {
       end
     );
 
+    // Money: this month against last month, and the last six months.
+    const lastMonth = monthRange(addDays(start, -1));
+    const thisMonthTotals = has(ledger, 'totals') ? ledger.totals(start, end) : null;
+    const lastMonthTotals = has(ledger, 'totals') ? ledger.totals(lastMonth.start, lastMonth.end) : null;
+    const series = has(ledger, 'monthlySeries') ? ledger.monthlySeries(today.slice(0, 7), 6) : [];
+    const yearStart = today.slice(0, 4) + '-01-01';
+    const yearTotals = has(ledger, 'totals') ? ledger.totals(yearStart, today) : null;
+    const upcoming = has(ledger, 'upcomingRecurring') ? ledger.upcomingRecurring(today, 14).slice(0, 6) : [];
+
+    // Stock: value on hand and what needs ordering.
+    const stock = has(inventory, 'summary') ? inventory.summary() : null;
+    const reorder = has(inventory, 'reorderItems') ? inventory.reorderItems(8) : [];
+
     res.render('dashboard', {
+      thisMonthTotals,
+      lastMonthTotals,
+      yearTotals,
+      series,
+      upcoming,
+      stock,
+      reorder,
+      scripts: [],
       title: 'Dashboard',
       jobsByStatus,
       openJobs,

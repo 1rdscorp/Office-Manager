@@ -1,0 +1,45 @@
+<%- include('../partials/top', { narrow: true }) %>
+<header class="page-head">
+  <div>
+    <a class="crumb" href="/money/bank"><%- icon('back', 14) %> Bank &amp; cards</a>
+    <h1><%= title %></h1>
+  </div>
+</header>
+
+<form class="card" method="post" action="/money/bank/accounts/<%= a.id %>">
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+<% if (error) { -%>
+  <div class="form-error" role="alert"><%= error %></div>
+<% } -%>
+  <div class="field-row">
+    <div class="field">
+      <label for="name">Name</label>
+      <input type="text" id="name" name="name" value="<%= a.name %>" maxlength="80" required autocomplete="off">
+    </div>
+    <div class="field">
+      <label for="kind">Kind</label>
+      <select id="kind" name="kind">
+        <option value="bank"<%= a.kind !== 'card' ? ' selected' : '' %>>Bank account</option>
+        <option value="card"<%= a.kind === 'card' ? ' selected' : '' %>>Credit card</option>
+      </select>
+    </div>
+  </div>
+  <label class="check" style="margin-bottom: 8px">
+    <input type="checkbox" name="flip_signs" value="1"<%= a.flip_signs ? ' checked' : '' %>>
+    The statement shows money I spend as positive numbers
+  </label>
+  <p class="hint">Most card statements do this. If imported purchases come in as income, tick this box.</p>
+<% if (a.csv_mapping) { -%>
+  <p class="hint">The CSV columns you chose last time are remembered and used for the next import.</p>
+<% } -%>
+  <div class="form-actions">
+    <button class="btn btn-primary" type="submit">Save changes</button>
+    <a class="btn btn-ghost" href="/money/bank">Cancel</a>
+  </div>
+</form>
+
+<form class="danger-zone" method="post" action="/money/bank/accounts/<%= a.id %>/delete" data-confirm="Delete the account “<%= a.name %>”? Transactions imported from it are kept.">
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <button class="btn btn-danger" type="submit"><%- icon('trash', 16) %> Delete account</button>
+</form>
+<%- include('../partials/bottom') %>

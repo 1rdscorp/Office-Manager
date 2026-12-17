@@ -12,6 +12,7 @@ const { createInvoiceModel } = require('./invoice-model');
 const { createInventoryModel } = require('./inventory/model');
 const { createLedgerModel } = require('./ledger/model');
 const { createLinks } = require('./links');
+const { createBackups } = require('./backup');
 const constants = require('./constants');
 const dates = require('./dates');
 const money = require('./money');
@@ -25,7 +26,7 @@ const ROOT = path.join(__dirname, '..');
  * desktopToken: set by the Windows app. The app window signs itself in with
  *               this one-time secret, so there is no password on the desktop.
  */
-function createApp({ dbFile, trustProxy = false, desktopToken = null } = {}) {
+function createApp({ dbFile, trustProxy = false, desktopToken = null, openPath = null } = {}) {
   const db = openDatabase(dbFile || path.join(ROOT, 'data', 'office.db'));
   const settings = createSettings(db);
   if (!settings.get('session_secret')) {
@@ -36,7 +37,9 @@ function createApp({ dbFile, trustProxy = false, desktopToken = null } = {}) {
   const ledger = createLedgerModel({ db, settings });
   const links = createLinks({ db, settings, invoices, inventory, ledger });
   const auth = createAuth({ settings, desktopToken });
-  const ctx = { db, settings, invoices, inventory, ledger, links, desktop: Boolean(desktopToken) };
+  const backups = createBackups({ db, settings });
+  const desktop = desktopToken ? { openPath } : null;
+  const ctx = { db, settings, invoices, inventory, ledger, links, backups, desktop };
 
   const app = express();
   app.set('view engine', 'ejs');
@@ -88,6 +91,9 @@ function createApp({ dbFile, trustProxy = false, desktopToken = null } = {}) {
       maxAge: 30 * 24 * 60 * 60 * 1000,
       httpOnly: true,
       sameSite: 'lax',
+      // On HTTPS hosting (COOKIE_SECURE=1, with TRUST_PROXY=1) the sign-in
+      // cookie is only ever sent over an encrypted connection.
+      secure: process.env.COOKIE_SECURE === '1',
     })
   );
 
@@ -221,8 +227,18 @@ function createApp({ dbFile, trustProxy = false, desktopToken = null } = {}) {
     } catch (err) {
       console.error('Recurring payments could not be recorded:', err);
     }
+    try {
+      backups.autoBackupIfDue();
+    } catch (err) {
+      console.error('The automatic backup could not be saved:', err);
+    }
   };
   postRecurring();
+  try {
+    links.backfillPayments();
+  } catch (err) {
+    console.error('Invoice payments could not be added to income:', err);
+  }
   const recurringTimer = setInterval(postRecurring, 60 * 60 * 1000);
   recurringTimer.unref();
 

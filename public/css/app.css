@@ -22,6 +22,8 @@
   --radius: 10px;
   --shadow: 0 1px 2px rgba(16, 24, 40, 0.05), 0 1px 3px rgba(16, 24, 40, 0.07);
   --shadow-lg: 0 12px 32px rgba(16, 24, 40, 0.16);
+  --chart-income: #1f9d63;
+  --chart-expense: #e0634f;
   --font: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
 }
 
@@ -685,6 +687,115 @@ a.stat:hover {
 .stat-note .bad {
   color: var(--danger);
   font-weight: 600;
+}
+
+.bad,
+.stat-value.bad {
+  color: var(--danger);
+}
+
+.good {
+  color: var(--ok);
+}
+
+.stat-note .good {
+  font-weight: 600;
+}
+
+/* ---------- Small shared pieces ---------- */
+
+.subhead {
+  margin: 18px 0 8px;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.inline-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.inline-form input[type='file'] {
+  max-width: 100%;
+  padding: 6px 0;
+  font: inherit;
+}
+
+.table.compact td,
+.table.compact th {
+  padding-top: 7px;
+  padding-bottom: 7px;
+}
+
+/* ---------- Bar chart (income vs expenses) ---------- */
+
+.bar-chart {
+  position: relative;
+}
+
+.bar-chart svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.chart-empty {
+  position: absolute;
+  top: 40%;
+  left: 0;
+  right: 0;
+  color: var(--muted);
+  text-align: center;
+}
+
+.bar-chart .axis {
+  stroke: var(--line-strong);
+  stroke-width: 1;
+}
+
+.bar-chart .hit {
+  fill: transparent;
+}
+
+.bar-chart .bar-group:hover .hit {
+  fill: var(--accent-soft);
+}
+
+.bar-chart .bar-income,
+.sw-income {
+  fill: var(--chart-income);
+  background: var(--chart-income);
+}
+
+.bar-chart .bar-expense,
+.sw-expense {
+  fill: var(--chart-expense);
+  background: var(--chart-expense);
+}
+
+.bar-chart text {
+  fill: var(--muted);
+  font-size: 12px;
+}
+
+.chart-legend {
+  display: flex;
+  gap: 16px;
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.chart-legend .sw {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 4px;
+  border-radius: 2px;
+  vertical-align: -1px;
 }
 
 .status-tiles {
@@ -1456,6 +1567,98 @@ textarea::placeholder {
   margin-top: 12px;
 }
 
+/* A part line taken from inventory shows its SKU in a small tag. */
+.desc-cell {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.desc-cell .desc {
+  width: 100%;
+}
+
+.desc-cell .stock-tag:not([hidden]) ~ .desc,
+.desc-cell:has(.stock-tag:not([hidden])) .desc {
+  padding-right: 120px;
+}
+
+.stock-tag {
+  position: absolute;
+  right: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 112px;
+  padding: 2px 4px 2px 7px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-dark);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.stock-tag [data-stock-sku] {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.stock-tag button {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.stock-tag button:hover {
+  background: rgba(34, 87, 214, 0.15);
+}
+
+.stock-results {
+  position: absolute;
+  z-index: 50;
+  max-height: 300px;
+  margin: 0;
+  padding: 4px;
+  overflow-y: auto;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+}
+
+.stock-results li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.stock-results li.active,
+.stock-results li:hover {
+  background: var(--accent-soft);
+}
+
+.stock-results .sku {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.stock-results .low {
+  color: var(--danger);
+}
+
 .totals {
   display: grid;
   gap: 8px;
@@ -2094,7 +2297,7 @@ dialog::backdrop {
     background: #fafbfc;
   }
 
-  .item-row .desc {
+  .item-row .desc-cell {
     grid-column: 1 / -1;
     grid-row: 1;
   }
@@ -2195,4 +2398,132 @@ dialog::backdrop {
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
+}
+
+/* ---------- Dark colours (Settings → Appearance) ---------- */
+
+html.dark {
+  color-scheme: dark;
+  --bg: #0e1521;
+  --surface: #161f2e;
+  --ink: #e4e9f1;
+  --muted: #98a4b7;
+  --faint: #76839a;
+  --line: #253145;
+  --line-strong: #34425a;
+  --accent: #5f8fff;
+  --accent-dark: #86aaff;
+  --accent-soft: #1b2944;
+  --danger: #ff8b7c;
+  --danger-soft: #3b1f1c;
+  --ok: #4fcb8c;
+  --ok-soft: #15301f;
+  --warn: #f1b95c;
+  --warn-soft: #382a12;
+  --sidebar: #0a0f18;
+  --sidebar-ink: #b9c3d3;
+  --chart-income: #3fbf7f;
+  --chart-expense: #f07a66;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.55);
+}
+
+html.dark .btn:hover,
+html.dark .chip:hover {
+  background: #1d2839;
+  border-color: #42516b;
+}
+
+html.dark .btn-primary,
+html.dark .btn-primary:hover {
+  color: #fff;
+}
+
+html.dark .btn-primary {
+  background: #2f66e8;
+  border-color: #2f66e8;
+}
+
+html.dark .btn-primary:hover {
+  background: #4177f0;
+  border-color: #4177f0;
+}
+
+html.dark .btn-ghost:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+html.dark .flash-success {
+  border-color: #275c3f;
+  background: var(--ok-soft);
+  color: #8fe0b4;
+}
+
+html.dark .flash-error,
+html.dark .form-error {
+  border-color: #6b2d27;
+  background: var(--danger-soft);
+  color: #ffb4a9;
+}
+
+html.dark .notice {
+  border-color: #2c3f66;
+}
+
+html.dark .pill,
+html.dark .status-tile,
+html.dark .seg [aria-current],
+html.dark .stock-tag {
+  background: color-mix(in srgb, var(--st, #8c97a8) 22%, transparent);
+  color: color-mix(in srgb, var(--st, #8c97a8) 45%, #ffffff);
+}
+
+html.dark .stock-tag {
+  --st: #5f8fff;
+}
+
+html.dark .status-tile.zero,
+html.dark .seg,
+html.dark .table th,
+html.dark .board-col,
+html.dark .picked,
+html.dark .new-customer,
+html.dark .item-row {
+  background: #121a27;
+}
+
+html.dark .table tr[data-href]:hover td,
+html.dark .job-card-next:hover {
+  background: #1b2536;
+}
+
+html.dark .step::before {
+  background: #2a364b;
+}
+
+html.dark .step:hover::before {
+  background: #3a4862;
+}
+
+html.dark textarea::placeholder,
+html.dark input::placeholder {
+  color: #66738a;
+}
+
+html.dark input[type='text'],
+html.dark input[type='search'],
+html.dark input[type='email'],
+html.dark input[type='tel'],
+html.dark input[type='password'],
+html.dark input[type='date'],
+html.dark input[type='number'],
+html.dark input[type='url'],
+html.dark select,
+html.dark textarea {
+  background-color: #111926;
+}
+
+/* The invoice itself stays white, like the paper it is printed on. */
+html.dark .paper {
+  color-scheme: light;
 }

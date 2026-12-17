@@ -1,9 +1,5 @@
 'use strict';
 
-const fs = require('node:fs');
-const os = require('node:os');
-const path = require('node:path');
-const crypto = require('node:crypto');
 const express = require('express');
 const { hashPassword, verifyPassword, MIN_PASSWORD_LENGTH } = require('../auth');
 const { parseNumber } = require('../money');
@@ -12,7 +8,7 @@ const { sendMail } = require('../mailer');
 
 const MAX_LOGO_BYTES = 1.5 * 1024 * 1024;
 
-module.exports = function settingsRoutes({ db, settings }) {
+module.exports = function settingsRoutes({ db, settings, backups, links, desktop }) {
   const router = express.Router();
 
   const done = (req, res, message, anchor = '') => {
@@ -28,6 +24,16 @@ module.exports = function settingsRoutes({ db, settings }) {
     const all = settings.all();
     res.render('settings', {
       title: 'Settings',
+      desktop,
+      backupsDir: backups.backupsDir(),
+      backupList: backups.listBackups().slice(0, 15),
+      incomeCategories: db.all("SELECT id, name, icon FROM ledger_categories WHERE type = 'income' ORDER BY name COLLATE NOCASE"),
+      expenseCategories: db.all("SELECT id, name, icon FROM ledger_categories WHERE type = 'expense' ORDER BY name COLLATE NOCASE"),
+      paymentCategoryId: links.paymentCategoryId(),
+      stockCategoryId: links.stockCategoryId(),
+      inventoryCategories: db
+        .all("SELECT DISTINCT category FROM inventory_items WHERE category != '' ORDER BY category COLLATE NOCASE")
+        .map((r) => r.category),
       s: { ...all, smtp_pass: '', password_hash: '', session_secret: '' },
       hasSmtpPassword: Boolean(all.smtp_pass),
       emailReady: settings.emailConfigured(),
@@ -84,6 +90,41 @@ module.exports = function settingsRoutes({ db, settings }) {
     done(req, res, 'Invoice settings saved. New invoices will use them.', '#invoicing');
   });
 
+  router.post('/settings/appearance', (req, res) => {
+    const theme = ['light', 'dark'].includes(req.body.theme) ? req.body.theme : 'system';
+    settings.set({ theme });
+    done(req, res, 'Appearance saved.', '#appearance');
+  });
+
+  router.post('/settings/inventory', (req, res) => {
+    const reorder = parseNumber(req.body.inventory_default_reorder);
+    settings.set({
+      inventory_default_category: str(req.body.inventory_default_category, 80),
+      inventory_default_reorder: reorder > 0 ? Math.round(reorder * 10000) / 10000 : 0,
+    });
+    done(req, res, 'Inventory settings saved.', '#inventory');
+  });
+
+  router.post('/settings/money', (req, res) => {
+    const category = (type, value) => {
+      const id = Number(value);
+      return id && db.get('SELECT id FROM ledger_categories WHERE id = ? AND type = ?', id, type) ? String(id) : '';
+    };
+    const wasOn = settings.get('ledger_post_payments') !== '0';
+    const on = req.body.ledger_post_payments === '1';
+    settings.set({
+      ledger_post_payments: on ? '1' : '0',
+      ledger_payment_category: category('income', req.body.ledger_payment_category),
+      ledger_stock_category: category('expense', req.body.ledger_stock_category),
+    });
+    let message = 'Money settings saved.';
+    if (on && !wasOn) {
+      const added = links.backfillPayments();
+      if (added) message += ` ${added} earlier invoice payment${added === 1 ? ' was' : 's were'} added to income.`;
+    }
+    done(req, res, message, '#money');
+  });
+
   router.post('/settings/email', (req, res) => {
     const from = str(req.body.smtp_from, 200);
     if (from && !isEmail(from)) return fail(req, res, 'The "send from" address does not look right.', '#email');
@@ -137,19 +178,6 @@ module.exports = function settingsRoutes({ db, settings }) {
     settings.set({ password_hash: hashPassword(next), session_version: version });
     req.session.v = version;
     done(req, res, 'Password changed. Other devices will need to sign in again.', '#password');
-  });
-
-  // A complete copy of the database, safe to take while the app is running.
-  router.get('/settings/backup', (req, res, next) => {
-    const tmp = path.join(os.tmpdir(), `rds-backup-${crypto.randomBytes(8).toString('hex')}.db`);
-    try {
-      db.run('VACUUM INTO ?', tmp);
-    } catch (err) {
-      return next(err);
-    }
-    res.download(tmp, `rds-electronics-backup-${req.today}.db`, () => {
-      fs.rm(tmp, { force: true }, () => {});
-    });
   });
 
   return router;

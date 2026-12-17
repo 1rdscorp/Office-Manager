@@ -1,0 +1,103 @@
+<%- include('../partials/top') %>
+<%
+  var fieldLabels = { sku: 'SKU', name: 'name', category: 'category', location: 'location', supplier: 'supplier', quantity: 'quantity', reorder_level: 'reorder level', unit_cost: 'unit cost', unit_price: 'unit price', notes: 'notes', supplier_url: 'supplier website', datasheet_url: 'datasheet link' };
+  var nothing = summary.added === 0 && summary.updated === 0 && summary.removed === 0;
+-%>
+<header class="page-head">
+  <div>
+    <a class="crumb" href="/inventory/import"><%- icon('back', 14) %> Choose another file</a>
+    <h1>Check the import</h1>
+    <p class="sub"><%= source %><% if (sheet) { %> · sheet “<%= sheet %>”<% } %> · <%= plural(summary.rows, 'row') %></p>
+  </div>
+</header>
+
+<section class="stats" aria-label="What will change">
+  <div class="stat">
+    <span class="stat-label"><%- icon('plus', 16) %> New items</span>
+    <span class="stat-value"><%= summary.added %></span>
+  </div>
+  <div class="stat">
+    <span class="stat-label"><%- icon('edit', 16) %> Updated</span>
+    <span class="stat-value"><%= summary.updated %></span>
+    <span class="stat-note"><%= summary.unchanged %> unchanged</span>
+  </div>
+<% if (mode === 'replace') { -%>
+  <div class="stat">
+    <span class="stat-label"><%- icon('trash', 16) %> Removed first</span>
+    <span class="stat-value<%= summary.removed ? ' bad' : '' %>"><%= summary.removed %></span>
+    <span class="stat-note">all current items</span>
+  </div>
+<% } -%>
+  <div class="stat">
+    <span class="stat-label"><%- icon('alert', 16) %> Rows skipped</span>
+    <span class="stat-value<%= summary.skipped.length ? ' bad' : '' %>"><%= summary.skipped.length %></span>
+  </div>
+</section>
+
+<% if (mode === 'replace') { -%>
+<div class="notice">
+  <div>
+    <strong>Replace removes every item first</strong>
+    All <%= plural(currentCount, 'current item') %> will be deleted, along with their attached datasheet files, and the inventory will be rebuilt from this file. Their history stays in the activity log.
+  </div>
+</div>
+<% } -%>
+
+<% if (summary.skipped.length) { -%>
+<section class="card flush">
+  <div class="card-head"><h2>Rows that will be skipped</h2></div>
+  <ul class="rows">
+<% summary.skipped.slice(0, 100).forEach(function (s) { -%>
+    <li><div class="row-main"><strong>Row <%= s.row %></strong><div><%= s.reason %></div></div></li>
+<% }) -%>
+  </ul>
+<% if (summary.skipped.length > 100) { -%>
+  <p class="table-note">And <%= summary.skipped.length - 100 %> more.</p>
+<% } -%>
+</section>
+<% } -%>
+
+<% if (summary.changes.length) { -%>
+<section class="card flush">
+  <div class="card-head"><h2>Changes</h2></div>
+  <div class="table-wrap">
+    <table class="table">
+      <thead>
+        <tr><th>Row</th><th>SKU</th><th>Item</th><th>What happens</th></tr>
+      </thead>
+      <tbody>
+<% summary.changes.forEach(function (c) { -%>
+        <tr>
+          <td class="num muted"><%= c.row %></td>
+          <td class="nowrap strong"><%= c.sku %></td>
+          <td><%= c.name %></td>
+          <td>
+<% if (c.action === 'add') { -%>
+            <span class="pill inv-ok">New</span>
+<% } else { -%>
+            <span class="pill inv-reorder">Update</span> <span class="muted"><%= c.fields.map(function (f) { return fieldLabels[f] || f; }).join(', ') %></span>
+<% } -%>
+          </td>
+        </tr>
+<% }) -%>
+      </tbody>
+    </table>
+  </div>
+<% if (summary.added + summary.updated > summary.changes.length) { -%>
+  <p class="table-note">Showing the first <%= summary.changes.length %> changes.</p>
+<% } -%>
+</section>
+<% } -%>
+
+<form class="card" method="post" action="/inventory/import/confirm"<%- mode === 'replace' ? ' data-confirm="Delete every current item and import this file?"' : '' %> data-busy-text="Importing…">
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <input type="hidden" name="token" value="<%= token %>">
+<% if (nothing) { -%>
+  <p>Nothing in this file would change your inventory.</p>
+<% } -%>
+  <div class="form-actions">
+    <button class="btn btn-primary" type="submit"<%= nothing ? ' disabled' : '' %>><%- icon('check', 16) %> Import now</button>
+    <a class="btn btn-ghost" href="/inventory">Cancel</a>
+  </div>
+</form>
+<%- include('../partials/bottom') %>

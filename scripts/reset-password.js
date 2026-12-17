@@ -6,7 +6,7 @@ const path = require('node:path');
 const { openDatabase } = require('../src/db');
 const { createSettings } = require('../src/settings');
 
-const dbFile = process.env.DATABASE_FILE || path.join(__dirname, '..', 'data', 'rds.db');
+const dbFile = process.env.DATABASE_FILE || path.join(__dirname, '..', 'data', 'office.db');
 const db = openDatabase(dbFile);
 const settings = createSettings(db);
 

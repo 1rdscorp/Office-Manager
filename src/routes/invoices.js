@@ -31,6 +31,7 @@ module.exports = function invoiceRoutes({ db, settings, invoices }) {
         const quantity = quantityText === '' ? 1 : Math.max(0, parseNumber(quantityText));
         return {
           kind: row.kind === 'labor' ? 'labor' : 'part',
+          item_id: row.kind === 'labor' ? null : toId(row.item_id),
           description: str(row.description, 300),
           quantity: Math.min(Math.round(quantity * 1000) / 1000, 1e6),
           unit_price: Math.min(parseMoney(row.unit_price), 1e10),

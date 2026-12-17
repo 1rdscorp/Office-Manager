@@ -1,0 +1,49 @@
+<%- include('../partials/top', { narrow: true }) %>
+<%
+  var used = c.tx_count + c.rule_count;
+  var blocked = c.payment_count > 0;
+-%>
+<header class="page-head">
+  <div>
+    <a class="crumb" href="/money/categories"><%- icon('back', 14) %> Categories</a>
+    <h1>Delete <%= c.icon %> <%= c.name %></h1>
+  </div>
+</header>
+
+<form class="card" method="post" action="/money/categories/<%= c.id %>/delete" data-confirm="Delete the category “<%= c.name %>”? This cannot be undone.">
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+<% if (!used) { -%>
+  <p>Nothing uses this category, so it can be deleted safely.</p>
+  <input type="hidden" name="mode" value="delete">
+<% } else { -%>
+  <p>
+    “<%= c.name %>” is used by <%= plural(c.tx_count, 'transaction') %><%= c.rule_count ? ' and ' + plural(c.rule_count, 'recurring rule') : '' %>.
+    What should happen to <%= used === 1 ? 'it' : 'them' %>?
+  </p>
+  <div class="stack choice-list">
+    <label class="check">
+      <input type="radio" name="mode" value="move" checked<%= others.length ? '' : ' disabled' %>>
+      Move them to another <%= c.type === 'income' ? 'income' : 'expense' %> category
+    </label>
+    <div class="field choice-indent">
+      <select name="move_to" aria-label="Move to"<%= others.length ? '' : ' disabled' %>>
+<% others.forEach(function (o) { -%>
+        <option value="<%= o.id %>"><%= o.icon %> <%= o.name %></option>
+<% }) -%>
+      </select>
+    </div>
+    <label class="check">
+      <input type="radio" name="mode" value="delete"<%= blocked ? ' disabled' : '' %><%= !others.length && !blocked ? ' checked' : '' %>>
+      Delete them as well
+    </label>
+<% if (blocked) { -%>
+    <p class="hint choice-indent"><%= plural(c.payment_count, 'invoice payment') %> can only be moved, not deleted here.</p>
+<% } -%>
+  </div>
+<% } -%>
+  <div class="form-actions">
+    <button class="btn btn-danger" type="submit"<%= used && !others.length && blocked ? ' disabled' : '' %>><%- icon('trash', 16) %> Delete category</button>
+    <a class="btn btn-ghost" href="/money/categories">Cancel</a>
+  </div>
+</form>
+<%- include('../partials/bottom') %>

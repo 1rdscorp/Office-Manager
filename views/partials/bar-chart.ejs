@@ -1,0 +1,40 @@
+<%#
+  Income vs expenses bars, drawn on the server as SVG (no chart library).
+  Pass: series = [{ label, fullLabel?, income, expense, href? }] (cents)
+-%>
+<%
+  var chartSeries = locals.series || [];
+  var maxValue = 0;
+  chartSeries.forEach(function (p) { maxValue = Math.max(maxValue, p.income, p.expense); });
+  var W = 640, H = 220, padL = 8, padB = 26, padT = 12;
+  var plotH = H - padB - padT;
+  var groupW = chartSeries.length ? (W - padL * 2) / chartSeries.length : 0;
+  var barW = Math.max(4, Math.min(26, groupW * 0.32));
+  var allZero = maxValue === 0;
+  var y = function (v) { return maxValue ? padT + plotH - (v / maxValue) * plotH : padT + plotH; };
+-%>
+<div class="bar-chart">
+  <svg viewBox="0 0 <%= W %> <%= H %>" role="img" aria-label="Income and expenses by month">
+    <line x1="0" x2="<%= W %>" y1="<%= padT + plotH %>" y2="<%= padT + plotH %>" class="axis"/>
+<% chartSeries.forEach(function (p, i) {
+     var cx = padL + groupW * i + groupW / 2;
+     var tip = (p.fullLabel || p.label) + ': income ' + money(p.income) + ', expenses ' + money(p.expense); -%>
+    <g class="bar-group">
+      <title><%= tip %></title>
+<% if (p.href) { %><a href="<%= p.href %>"><% } %>
+      <rect class="hit" x="<%= cx - groupW / 2 %>" y="0" width="<%= groupW %>" height="<%= H - padB %>"/>
+      <rect class="bar-income" x="<%= cx - barW - 1 %>" y="<%= y(p.income) %>" width="<%= barW %>" height="<%= Math.max(0, padT + plotH - y(p.income)) %>" rx="2"/>
+      <rect class="bar-expense" x="<%= cx + 1 %>" y="<%= y(p.expense) %>" width="<%= barW %>" height="<%= Math.max(0, padT + plotH - y(p.expense)) %>" rx="2"/>
+<% if (p.href) { %></a><% } %>
+      <text x="<%= cx %>" y="<%= H - 8 %>" text-anchor="middle"><%= p.label %></text>
+    </g>
+<% }) -%>
+  </svg>
+<% if (allZero) { -%>
+  <p class="chart-empty">Nothing recorded in these months yet.</p>
+<% } -%>
+  <div class="chart-legend">
+    <span><i class="sw sw-income"></i> Income</span>
+    <span><i class="sw sw-expense"></i> Expenses</span>
+  </div>
+</div>

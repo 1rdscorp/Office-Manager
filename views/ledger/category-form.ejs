@@ -1,0 +1,59 @@
+<%- include('../partials/top', { narrow: true }) %>
+<header class="page-head">
+  <div>
+    <a class="crumb" href="/money/categories"><%- icon('back', 14) %> Categories</a>
+    <h1><%= title %></h1>
+  </div>
+</header>
+
+<form class="card" method="post" action="<%= c.id ? '/money/categories/' + c.id : '/money/categories' %>" data-money-form>
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+<% if (error) { -%>
+  <div class="form-error" role="alert"><%= error %></div>
+<% } -%>
+  <div class="field">
+    <span class="label">Type</span>
+    <div class="type-toggle" role="radiogroup" aria-label="Type">
+      <label class="type-option type-expense">
+        <input type="radio" name="type" value="expense"<%= c.type !== 'income' ? ' checked' : '' %> data-type-radio>
+        <span><%- icon('expense', 16) %> Expense</span>
+      </label>
+      <label class="type-option type-income">
+        <input type="radio" name="type" value="income"<%= c.type === 'income' ? ' checked' : '' %> data-type-radio>
+        <span><%- icon('income', 16) %> Income</span>
+      </label>
+    </div>
+<% if (c.id) { -%>
+    <p class="hint">Changing the type moves this category’s transactions with it.</p>
+<% } -%>
+  </div>
+  <div class="field">
+    <label for="name">Name</label>
+    <input type="text" id="name" name="name" value="<%= c.name %>" maxlength="60" required autocomplete="off"<%= c.id ? '' : ' autofocus' %>>
+  </div>
+  <div class="field">
+    <span class="label">Icon</span>
+    <div class="icon-picker" role="radiogroup" aria-label="Icon">
+<% var choices = icons.slice(); if (c.icon && choices.indexOf(c.icon) === -1) choices.unshift(c.icon);
+   choices.forEach(function (ic, i) { -%>
+      <label class="icon-choice">
+        <input type="radio" name="icon" value="<%= ic %>"<%= ic === c.icon || (!c.icon && i === 0) ? ' checked' : '' %>>
+        <span><%= ic %></span>
+      </label>
+<% }) -%>
+    </div>
+  </div>
+  <div class="field" data-budget-field<%= c.type === 'income' ? ' hidden' : '' %>>
+    <label for="budget">Monthly budget <span class="muted">(optional)</span></label>
+    <input type="text" id="budget" name="budget" value="<%= c.budget_input %>" inputmode="decimal" placeholder="No budget" autocomplete="off" style="max-width: 220px">
+    <p class="hint">Reports and the Categories page show how much of it you have used each month.</p>
+  </div>
+  <div class="form-actions">
+    <button class="btn btn-primary" type="submit"><%= c.id ? 'Save changes' : 'Add category' %></button>
+    <a class="btn btn-ghost" href="/money/categories">Cancel</a>
+<% if (c.id) { -%>
+    <a class="btn btn-ghost push-right" href="/money/categories/<%= c.id %>/delete"><%- icon('trash', 16) %> Delete</a>
+<% } -%>
+  </div>
+</form>
+<%- include('../partials/bottom') %>
