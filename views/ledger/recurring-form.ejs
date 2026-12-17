@@ -59,7 +59,7 @@
 <% ['income', 'expense'].forEach(function (type) { -%>
         <optgroup label="<%= type === 'income' ? 'Income' : 'Expenses' %>" data-type="<%= type %>"<%= type !== rule.type ? ' hidden disabled' : '' %>>
 <% categories.filter(function (c) { return c.type === type; }).forEach(function (c) { -%>
-          <option value="<%= c.id %>"<%= String(c.id) === String(rule.category_id) ? ' selected' : '' %>><%= c.icon %> <%= c.name %></option>
+          <option value="<%= c.id %>"<%= String(c.id) === String(rule.category_id) ? ' selected' : '' %><%= c.id === fallbacks[type] ? ' data-fallback' : '' %>><%= c.icon %> <%= c.name %></option>
 <% }) -%>
         </optgroup>
 <% }) -%>

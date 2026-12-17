@@ -455,18 +455,19 @@ function toSheets(report, businessName = '') {
 const escapeXml = (s) =>
   String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
-/** Rounds the top of the scale up to a tidy number (1, 2, 2.5 or 5 x 10^n). */
-function niceMax(value) {
-  if (value <= 0) return 100;
-  const exp = Math.pow(10, Math.floor(Math.log10(value)));
-  for (const step of [1, 2, 2.5, 5, 10]) if (step * exp >= value) return step * exp;
+/** A tidy gridline step (1, 2, 2.5 or 5 x 10^n) so about four lines cover value. */
+function niceStep(value) {
+  const raw = Math.max(value, 100) / 4;
+  const exp = Math.pow(10, Math.floor(Math.log10(raw)));
+  for (const step of [1, 2, 2.5, 5, 10]) if (step * exp >= raw) return step * exp;
   return 10 * exp;
 }
 
 function shortMoney(cents, symbol) {
   const v = cents / 100;
-  if (v >= 1e6) return `${symbol}${(v / 1e6).toFixed(v >= 1e7 ? 0 : 1)}M`;
-  if (v >= 1e3) return `${symbol}${(v / 1e3).toFixed(v >= 1e4 ? 0 : 1)}k`;
+  const trim = (n, d) => n.toFixed(d).replace(/\.0$/, '');
+  if (v >= 1e6) return `${symbol}${trim(v / 1e6, v >= 1e7 ? 0 : 1)}M`;
+  if (v >= 1e3) return `${symbol}${trim(v / 1e3, v >= 1e4 ? 0 : 1)}k`;
   return `${symbol}${Math.round(v)}`;
 }
 
@@ -485,13 +486,16 @@ function chartSvg(chart, { symbol = '$', links = null } = {}) {
   const plotW = width - left - right;
   const plotH = height - top - bottom;
   const n = chart.labels.length;
-  const max = niceMax(Math.max(...chart.income, ...chart.expense, 0));
+  const highest = Math.max(...chart.income, ...chart.expense, 0);
+  const step = niceStep(highest);
+  const lines = Math.max(1, Math.ceil(highest / step));
+  const max = step * lines;
   const group = plotW / n;
   const barW = Math.max(1.5, Math.min(22, (group * 0.72) / 2));
   const y = (v) => top + plotH - (v / max) * plotH;
   let out = `<svg class="report-chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="${escapeXml(chart.title)}">`;
-  for (let i = 0; i <= 4; i++) {
-    const v = (max / 4) * i;
+  for (let i = 0; i <= lines; i++) {
+    const v = step * i;
     const yy = y(v).toFixed(1);
     out += `<line class="grid" x1="${left}" x2="${width - right}" y1="${yy}" y2="${yy}"/>`;
     out += `<text class="axis" x="${left - 8}" y="${(Number(yy) + 4).toFixed(1)}" text-anchor="end">${escapeXml(shortMoney(v, symbol))}</text>`;

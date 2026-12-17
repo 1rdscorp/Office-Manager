@@ -39,6 +39,9 @@ module.exports = function ledgerRoutes({ db, ledger, settings }) {
     }
   }
 
+  // /money/:id only matches numbers, so /money/recurring and friends reach their own routes.
+  const numeric = (req, res, next) => (/^\d+$/.test(req.params.id) ? next() : next('route'));
+
   const findTransaction = (req) => {
     const t = ledger.getTransaction(toId(req.params.id));
     if (!t) throw notFound();
@@ -242,6 +245,12 @@ module.exports = function ledgerRoutes({ db, ledger, settings }) {
 
   // ================================================================ add / edit
 
+  /** "Other Income" and "Miscellaneous": picked when nothing else is chosen. */
+  const fallbackIds = () => ({
+    income: (ledger.fallbackCategory('income') || {}).id || null,
+    expense: (ledger.fallbackCategory('expense') || {}).id || null,
+  });
+
   function formView(res, t, extra = {}) {
     res.render('ledger/form', {
       title: t.id ? 'Edit transaction' : t.type === 'income' ? 'New income' : 'New expense',
@@ -249,6 +258,7 @@ module.exports = function ledgerRoutes({ db, ledger, settings }) {
       scripts: ['money'],
       t,
       categories: ledger.categories(),
+      fallbacks: fallbackIds(),
       vendors: ledger.vendors(),
       paymentMethods: ledger.PAYMENT_METHODS,
       frequencies: rec.FREQUENCIES,
@@ -305,7 +315,7 @@ module.exports = function ledgerRoutes({ db, ledger, settings }) {
       amount: 0,
       amount_input: '',
       date: isValidDate(req.query.date) ? req.query.date : req.today,
-      category_id: toId(req.query.category) || null,
+      category_id: toId(req.query.category) || fallbackIds()[type],
       description: '',
       vendor: '',
       payment_method: '',
@@ -341,12 +351,12 @@ module.exports = function ledgerRoutes({ db, ledger, settings }) {
     }
   });
 
-  router.get('/money/:id/edit', (req, res) => {
+  router.get('/money/:id/edit', numeric, (req, res) => {
     const t = findTransaction(req);
     formView(res, { ...t, amount_input: toInputAmount(t.amount), repeat: false, repeat_frequency: 'monthly', repeat_end: '', record_missed: false });
   });
 
-  router.post('/money/:id', upload('receipt', 10), (req, res) => {
+  router.post('/money/:id', numeric, upload('receipt', 10), (req, res) => {
     const t = findTransaction(req);
     const fields = t.payment_id
       ? { category_id: toId(req.body.category_id), notes: req.body.notes }
@@ -368,7 +378,7 @@ module.exports = function ledgerRoutes({ db, ledger, settings }) {
     }
   });
 
-  router.post('/money/:id/delete', (req, res) => {
+  router.post('/money/:id/delete', numeric, (req, res) => {
     const t = findTransaction(req);
     attempt(req, res, `/money/${t.id}/edit`, () => {
       ledger.deleteTransaction(t.id);
@@ -376,7 +386,7 @@ module.exports = function ledgerRoutes({ db, ledger, settings }) {
     });
   });
 
-  router.post('/money/:id/duplicate', (req, res) => {
+  router.post('/money/:id/duplicate', numeric, (req, res) => {
     const t = findTransaction(req);
     attempt(req, res, '/money', () => {
       const id = ledger.duplicateTransaction(t.id, req.today);
@@ -385,16 +395,9 @@ module.exports = function ledgerRoutes({ db, ledger, settings }) {
     });
   });
 
-  router.post('/money/:id/stop-repeating', (req, res) => {
-    const t = findTransaction(req);
-    if (t.recurring_id) ledger.deleteRecurring(t.recurring_id);
-    req.flash('success', 'This will not repeat any more. Payments already recorded are kept.');
-    res.redirect(`/money/${t.id}/edit`);
-  });
-
   // ---- receipts
 
-  router.post('/money/:id/receipts', upload('receipt', 10), (req, res) => {
+  router.post('/money/:id/receipts', numeric, upload('receipt', 10), (req, res) => {
     const t = findTransaction(req);
     attempt(req, res, `/money/${t.id}/edit`, () => {
       if (!req.file) throw new UserError('Choose a picture or PDF of the receipt.');
@@ -404,7 +407,7 @@ module.exports = function ledgerRoutes({ db, ledger, settings }) {
     });
   });
 
-  router.get('/money/:id/receipts/:receiptId', (req, res) => {
+  router.get('/money/:id/receipts/:receiptId', numeric, (req, res) => {
     const r = ledger.receipt(toId(req.params.id), toId(req.params.receiptId));
     if (!r) throw notFound();
     res.set({
@@ -417,7 +420,7 @@ module.exports = function ledgerRoutes({ db, ledger, settings }) {
     res.send(Buffer.from(r.data));
   });
 
-  router.post('/money/:id/receipts/:receiptId/delete', (req, res) => {
+  router.post('/money/:id/receipts/:receiptId/delete', numeric, (req, res) => {
     const t = findTransaction(req);
     ledger.deleteReceipt(t.id, toId(req.params.receiptId));
     req.flash('success', 'Receipt removed.');
@@ -449,6 +452,7 @@ module.exports = function ledgerRoutes({ db, ledger, settings }) {
       scripts: ['money'],
       rule,
       categories: ledger.categories(),
+      fallbacks: fallbackIds(),
       vendors: ledger.vendors(),
       paymentMethods: ledger.PAYMENT_METHODS,
       frequencies: rec.FREQUENCIES,
@@ -461,7 +465,7 @@ module.exports = function ledgerRoutes({ db, ledger, settings }) {
       id: null,
       type: req.query.type === 'income' ? 'income' : 'expense',
       amount_input: '',
-      category_id: null,
+      category_id: fallbackIds()[req.query.type === 'income' ? 'income' : 'expense'],
       description: '',
       vendor: '',
       payment_method: '',
@@ -514,12 +518,12 @@ module.exports = function ledgerRoutes({ db, ledger, settings }) {
     return r;
   };
 
-  router.get('/money/recurring/:id/edit', (req, res) => {
+  router.get('/money/recurring/:id/edit', numeric, (req, res) => {
     const r = findRule(req);
     ruleFormView(res, { ...r, amount_input: toInputAmount(r.amount), end_date: r.end_date || '' });
   });
 
-  router.post('/money/recurring/:id', (req, res) => {
+  router.post('/money/recurring/:id', numeric, (req, res) => {
     const r = findRule(req);
     const fields = readRule(req.body);
     try {
@@ -534,19 +538,19 @@ module.exports = function ledgerRoutes({ db, ledger, settings }) {
     }
   });
 
-  router.post('/money/recurring/:id/pause', (req, res) => {
+  router.post('/money/recurring/:id/pause', numeric, (req, res) => {
     const r = findRule(req);
     ledger.setRecurringActive(r.id, false, req.today);
     back(req, res, '/money/recurring', 'success', `“${r.title}” is paused. Nothing is recorded until you resume it.`);
   });
 
-  router.post('/money/recurring/:id/resume', (req, res) => {
+  router.post('/money/recurring/:id/resume', numeric, (req, res) => {
     const r = findRule(req);
     ledger.setRecurringActive(r.id, true, req.today);
     back(req, res, '/money/recurring', 'success', `“${r.title}” is running again.`);
   });
 
-  router.post('/money/recurring/:id/delete', (req, res) => {
+  router.post('/money/recurring/:id/delete', numeric, (req, res) => {
     const r = findRule(req);
     ledger.deleteRecurring(r.id);
     back(
@@ -613,12 +617,12 @@ module.exports = function ledgerRoutes({ db, ledger, settings }) {
     return c;
   };
 
-  router.get('/money/categories/:id/edit', (req, res) => {
+  router.get('/money/categories/:id/edit', numeric, (req, res) => {
     const c = findCategory(req);
     categoryFormView(res, { ...c, budget_input: c.budget ? toInputAmount(c.budget) : '' });
   });
 
-  router.post('/money/categories/:id', (req, res) => {
+  router.post('/money/categories/:id', numeric, (req, res) => {
     const old = findCategory(req);
     const c = readCategory(req.body);
     try {
@@ -632,7 +636,7 @@ module.exports = function ledgerRoutes({ db, ledger, settings }) {
     }
   });
 
-  router.get('/money/categories/:id/delete', (req, res) => {
+  router.get('/money/categories/:id/delete', numeric, (req, res) => {
     const c = findCategory(req);
     const usage = ledger.categoriesWithUsage().find((x) => x.id === c.id);
     res.render('ledger/category-delete', {
@@ -643,7 +647,7 @@ module.exports = function ledgerRoutes({ db, ledger, settings }) {
     });
   });
 
-  router.post('/money/categories/:id/delete', (req, res) => {
+  router.post('/money/categories/:id/delete', numeric, (req, res) => {
     const c = findCategory(req);
     attempt(req, res, `/money/categories/${c.id}/delete`, () => {
       const moveTo = req.body.mode === 'move' ? toId(req.body.move_to) : null;
@@ -696,6 +700,7 @@ module.exports = function ledgerRoutes({ db, ledger, settings }) {
     const currentYear = Number(req.today.slice(0, 4));
     res.render('ledger/reports', {
       title: report.title,
+      scripts: ['money'],
       r,
       report,
       query: reportQuery(r),
@@ -757,12 +762,12 @@ module.exports = function ledgerRoutes({ db, ledger, settings }) {
     return a;
   };
 
-  router.get('/money/bank/accounts/:id/edit', (req, res) => {
+  router.get('/money/bank/accounts/:id/edit', numeric, (req, res) => {
     const a = findAccount(req);
     res.render('ledger/account-form', { title: 'Edit account', narrow: true, a, error: null });
   });
 
-  router.post('/money/bank/accounts/:id', (req, res) => {
+  router.post('/money/bank/accounts/:id', numeric, (req, res) => {
     const a = findAccount(req);
     attempt(req, res, `/money/bank/accounts/${a.id}/edit`, () => {
       ledger.saveAccount({ id: a.id, name: req.body.name, kind: req.body.kind, flip_signs: req.body.flip_signs === '1' });
@@ -771,7 +776,7 @@ module.exports = function ledgerRoutes({ db, ledger, settings }) {
     });
   });
 
-  router.post('/money/bank/accounts/:id/delete', (req, res) => {
+  router.post('/money/bank/accounts/:id/delete', numeric, (req, res) => {
     const a = findAccount(req);
     ledger.deleteAccount(a.id);
     req.flash('success', `Account “${a.name}” deleted. Transactions imported from it are kept.`);
@@ -787,7 +792,7 @@ module.exports = function ledgerRoutes({ db, ledger, settings }) {
     });
   });
 
-  router.post('/money/bank/rules/:id/delete', (req, res) => {
+  router.post('/money/bank/rules/:id/delete', numeric, (req, res) => {
     ledger.deleteRule(toId(req.params.id));
     req.flash('success', 'Rule deleted.');
     res.redirect('/money/bank#rules');
@@ -869,6 +874,7 @@ module.exports = function ledgerRoutes({ db, ledger, settings }) {
     if (job.format !== 'CSV') return res.redirect(`/money/bank/import/${req.params.token}`);
     res.render('ledger/import-columns', {
       title: 'Match the columns',
+      scripts: ['money'],
       token: req.params.token,
       job,
       acc,

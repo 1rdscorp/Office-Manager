@@ -441,9 +441,20 @@ function guessCsvMapping(rows, delimiter) {
       for (let c = 0; c < cols; c++)
         if (c !== m.date && c !== m.amount && (m.description < 0 || textLen[c] > textLen[m.description])) m.description = c;
   }
+  // Column names we do not know (another language, say): a first row whose
+  // "date" is not a date while the rows below are dates is a header row.
+  let dataStart = start;
+  if (headerRow < 0 && m.date >= 0 && rows.length > 1) {
+    const first = String(rows[0][m.date] ?? '');
+    const second = String(rows[1][m.date] ?? '');
+    if (!detectDateFormat([first]) && detectDateFormat([second])) {
+      m.hasHeader = true;
+      dataStart = 1;
+    }
+  }
   if (m.date >= 0) {
     const samples = [];
-    for (let r = start; r < Math.min(rows.length, start + 60); r++) samples.push(rows[r][m.date] ?? '');
+    for (let r = dataStart; r < Math.min(rows.length, dataStart + 60); r++) samples.push(rows[r][m.date] ?? '');
     m.dateFormat = detectDateFormat(samples, { monthFirst: true });
   }
   return m;

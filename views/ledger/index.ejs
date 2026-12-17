@@ -59,7 +59,7 @@
     <input type="hidden" name="year" value="<%= f.year %>">
 <% } -%>
     <select name="type" aria-label="Type" data-autosubmit>
-      <option value="">Income and expenses</option>
+      <option value="">All types</option>
       <option value="income"<%= f.type === 'income' ? ' selected' : '' %>>Income only</option>
       <option value="expense"<%= f.type === 'expense' ? ' selected' : '' %>>Expenses only</option>
     </select>
@@ -75,7 +75,7 @@
     </select>
     <div class="search">
       <%- icon('search', 16) %>
-      <input type="search" name="q" value="<%= f.q %>" placeholder="Search description, vendor, amount…" aria-label="Search transactions">
+      <input type="search" name="q" value="<%= f.q %>" placeholder="Search transactions" aria-label="Search transactions">
     </div>
 <% if (filtered) { -%>
     <a class="btn btn-ghost btn-sm" href="<%= urlFor({ type: '', category: '', q: '' }) %>">Clear</a>
@@ -165,7 +165,7 @@
             <div class="muted small">
 <% var bits = [];
    if (t.description && t.vendor) bits.push(t.vendor);
-   if (t.customer_name && t.description) bits.push(t.customer_name); -%>
+   if (t.customer_name && t.description && t.customer_name !== t.vendor) bits.push(t.customer_name); -%>
               <%= bits.join(' · ') %>
 <% if (t.invoice_id) { %><%= bits.length ? ' · ' : '' %><a href="/invoices/<%= t.invoice_id %>">from invoice <%= t.invoice_number %></a><% } %>
             </div>

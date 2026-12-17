@@ -100,7 +100,7 @@
   <p class="empty-line muted"><%= tbl.emptyText %></p>
 <% } else { -%>
   <div class="table-wrap">
-    <table class="table compact">
+    <table class="table compact<%= tbl.headers.length > 8 ? ' wide' : '' %>">
       <thead>
         <tr>
 <% tbl.headers.forEach(function (h, i) { -%>

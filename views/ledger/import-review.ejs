@@ -1,0 +1,111 @@
+<%- include('../partials/top') %>
+<%
+  var byType = { income: categories.filter(function (c) { return c.type === 'income'; }), expense: categories.filter(function (c) { return c.type === 'expense'; }) };
+  var pillFor = { new: ['st-paid', 'New'], duplicate: ['st-draft', 'Already imported'], possible: ['st-waiting_parts', 'Possible duplicate'], ignored: ['st-draft', 'Left out'] };
+  var ticked = job.proposals.filter(function (p) { return p.include; }).length;
+-%>
+<header class="page-head">
+  <div>
+    <a class="crumb" href="/money/bank?account=<%= acc.id %>#import"><%- icon('back', 14) %> Bank &amp; cards</a>
+    <h1>Review the import</h1>
+    <p class="sub"><%= job.fileName %> · <%= acc.name %> · <%= job.format %></p>
+  </div>
+  <div class="actions">
+<% if (job.format === 'CSV') { -%>
+    <a class="btn" href="/money/bank/import/<%= token %>/columns">Change columns</a>
+<% } -%>
+    <form method="post" action="/money/bank/import/<%= token %>/flip">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <button class="btn" type="submit" title="Use this if money you spent shows up as income">Swap income and expenses</button>
+    </form>
+  </div>
+</header>
+
+<section class="stats" aria-label="What was found">
+  <div class="stat">
+    <span class="stat-label">New</span>
+    <span class="stat-value"><%= counts.new %></span>
+    <span class="stat-note">ready to import</span>
+  </div>
+  <div class="stat">
+    <span class="stat-label">Possible duplicates</span>
+    <span class="stat-value"><%= counts.possible %></span>
+    <span class="stat-note">already entered by hand?</span>
+  </div>
+  <div class="stat">
+    <span class="stat-label">Already imported</span>
+    <span class="stat-value"><%= counts.duplicate %></span>
+    <span class="stat-note">from an earlier statement</span>
+  </div>
+  <div class="stat">
+    <span class="stat-label">Left out</span>
+    <span class="stat-value"><%= counts.ignored %></span>
+    <span class="stat-note">transfers and your skip rules</span>
+  </div>
+</section>
+
+<% if (job.autoFlipped) { -%>
+<div class="notice">
+  <div>
+    <strong>Money spent was shown as positive numbers</strong>
+    So purchases are treated as expenses. If that is wrong, press “Swap income and expenses”.
+  </div>
+</div>
+<% } -%>
+<% if (job.tooMany) { -%>
+<div class="flash flash-error">This statement is very long. Only the first 2,000 lines are shown; import them, then import the file again for the rest.</div>
+<% } -%>
+
+<form method="post" action="/money/bank/import/<%= token %>" data-review-form data-busy-text="Importing…">
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <section class="card flush">
+    <div class="card-head pad review-head">
+      <label class="check"><input type="checkbox" data-select-all<%= ticked === job.proposals.length ? ' checked' : '' %>> Select all</label>
+      <span class="muted" data-review-count><%= ticked %> of <%= job.proposals.length %> ticked</span>
+    </div>
+    <div class="table-wrap">
+      <table class="table compact review-table">
+        <thead>
+          <tr>
+            <th class="pick" aria-label="Import"></th>
+            <th>Date</th>
+            <th>Description</th>
+            <th>Category</th>
+            <th class="right">Amount</th>
+          </tr>
+        </thead>
+        <tbody>
+<% job.proposals.forEach(function (p) {
+     var pill = pillFor[p.status]; -%>
+          <tr class="<%= p.include ? '' : 'dim' %>" data-review-row>
+            <td class="pick"><input type="checkbox" name="inc_<%= p.index %>" value="1"<%= p.include ? ' checked' : '' %> data-pick aria-label="Import this line"></td>
+            <td class="nowrap"><%= fmtDate(p.date) %></td>
+            <td>
+              <span class="strong"><%= p.description || p.raw %></span>
+<% if (p.status !== 'new') { %> <span class="pill <%= pill[0] %>"><%= pill[1] %></span><% } %>
+              <div class="muted small clip" title="<%= p.raw %>"><%= p.raw !== p.description ? p.raw : '' %></div>
+<% if (p.note) { -%>
+              <div class="small <%= p.status === 'new' ? 'muted' : 'warn' %>"><%= p.note %></div>
+<% } -%>
+            </td>
+            <td>
+              <select name="cat_<%= p.index %>" aria-label="Category">
+<% byType[p.type].forEach(function (c) { -%>
+                <option value="<%= c.id %>"<%= c.id === p.category_id ? ' selected' : '' %>><%= c.icon %> <%= c.name %></option>
+<% }) -%>
+              </select>
+            </td>
+            <td class="right num nowrap <%= p.type === 'income' ? 'good' : 'bad' %>"><%= p.type === 'income' ? '+' : '−' %><%= money(p.amount) %></td>
+          </tr>
+<% }) -%>
+        </tbody>
+      </table>
+    </div>
+  </section>
+  <div class="form-actions sticky-actions">
+    <button class="btn btn-primary" type="submit" data-review-submit>Import ticked lines</button>
+    <a class="btn btn-ghost" href="/money/bank">Cancel</a>
+    <span class="hint">Tip: add a rule under Bank &amp; cards so a payee always lands in the right category.</span>
+  </div>
+</form>
+<%- include('../partials/bottom') %>
