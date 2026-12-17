@@ -1,0 +1,12 @@
+node_modules
+data
+dist
+.git
+.github
+test
+samples
+build
+desktop
+*.db
+*.db-wal
+*.db-shm

@@ -1,0 +1,102 @@
+<%- include('../partials/top') %>
+<%
+  var back = item ? '/inventory/' + item.id : '/inventory';
+  var siteJson = JSON.stringify(suppliers.filter(function (s) { return s.website; })).replace(/</g, '\\u003c');
+-%>
+<header class="page-head">
+  <div>
+    <a class="crumb" href="<%= back %>"><%- icon('back', 14) %> <%= item ? 'Back to item' : 'Inventory' %></a>
+    <h1><%= item ? 'Edit ' + item.sku : (copyOf ? 'Duplicate ' + copyOf.sku : 'New item') %></h1>
+<% if (copyOf) { -%>
+    <p class="sub">A copy of <%= copyOf.name %>. Give it its own SKU.</p>
+<% } -%>
+  </div>
+</header>
+
+<form class="card" method="post" action="<%= item ? '/inventory/' + item.id : '/inventory' %>" data-inv-form>
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+<% if (error) { -%>
+  <div class="form-error" role="alert"><%= error %></div>
+<% } -%>
+  <div class="field-row">
+    <div class="field">
+      <label for="sku">SKU</label>
+      <input type="text" id="sku" name="sku" value="<%= values.sku %>" maxlength="64" required autocomplete="off"<%= item ? '' : ' autofocus' %>>
+    </div>
+    <div class="field">
+      <label for="name">Item name</label>
+      <input type="text" id="name" name="name" value="<%= values.name %>" maxlength="200" required autocomplete="off">
+    </div>
+  </div>
+  <div class="field-row three">
+    <div class="field">
+      <label for="category">Category</label>
+      <input type="text" id="category" name="category" value="<%= values.category %>" maxlength="80" list="inv-categories" autocomplete="off">
+      <datalist id="inv-categories">
+<% categories.forEach(function (c) { -%>
+        <option value="<%= c %>">
+<% }) -%>
+      </datalist>
+    </div>
+    <div class="field">
+      <label for="location">Location</label>
+      <input type="text" id="location" name="location" value="<%= values.location %>" maxlength="80" list="inv-locations" autocomplete="off" placeholder="e.g. Aisle 3, Bin B2">
+      <datalist id="inv-locations">
+<% locations.forEach(function (l) { -%>
+        <option value="<%= l %>">
+<% }) -%>
+      </datalist>
+    </div>
+    <div class="field">
+      <label for="supplier">Supplier</label>
+      <input type="text" id="supplier" name="supplier" value="<%= values.supplier %>" maxlength="120" list="inv-suppliers" autocomplete="off" data-inv-supplier>
+      <datalist id="inv-suppliers">
+<% suppliers.forEach(function (s) { -%>
+        <option value="<%= s.name %>">
+<% }) -%>
+      </datalist>
+    </div>
+  </div>
+  <div class="field-row inv-four">
+    <div class="field">
+      <label for="quantity">Quantity</label>
+      <input type="text" inputmode="decimal" id="quantity" name="quantity" value="<%= values.quantity %>" autocomplete="off">
+<% if (item) { -%>
+      <p class="hint">To receive or remove stock, use <a href="/inventory/<%= item.id %>#adjust">Adjust stock</a>.</p>
+<% } -%>
+    </div>
+    <div class="field">
+      <label for="reorder_level">Reorder level</label>
+      <input type="text" inputmode="decimal" id="reorder_level" name="reorder_level" value="<%= values.reorder_level %>" autocomplete="off">
+    </div>
+    <div class="field">
+      <label for="unit_cost">Unit cost (<%= shop.currency %>)</label>
+      <input type="text" inputmode="decimal" id="unit_cost" name="unit_cost" value="<%= values.unit_cost %>" placeholder="0.00" autocomplete="off">
+    </div>
+    <div class="field">
+      <label for="unit_price">Unit price (<%= shop.currency %>)</label>
+      <input type="text" inputmode="decimal" id="unit_price" name="unit_price" value="<%= values.unit_price %>" placeholder="0.00" autocomplete="off">
+    </div>
+  </div>
+
+  <h2 class="inv-form-section">Links &amp; datasheet</h2>
+  <div class="field">
+    <label for="supplier_url">Supplier website <span class="muted inv-auto-note" data-inv-site-note hidden>(filled in from this supplier's other items)</span></label>
+    <input type="text" inputmode="url" id="supplier_url" name="supplier_url" value="<%= values.supplier_url %>" maxlength="500" placeholder="www.example.com" autocomplete="off" data-inv-site>
+  </div>
+  <div class="field">
+    <label for="datasheet_url">Datasheet link</label>
+    <input type="text" inputmode="url" id="datasheet_url" name="datasheet_url" value="<%= values.datasheet_url %>" maxlength="500" placeholder="https://…" autocomplete="off">
+    <p class="hint">A datasheet file (PDF) can be attached on the item's page after saving.</p>
+  </div>
+  <div class="field">
+    <label for="notes">Notes</label>
+    <textarea id="notes" name="notes" maxlength="2000"><%= values.notes %></textarea>
+  </div>
+  <div class="form-actions">
+    <button class="btn btn-primary" type="submit"><%= item ? 'Save changes' : 'Add item' %></button>
+    <a class="btn btn-ghost" href="<%= back %>">Cancel</a>
+  </div>
+  <script type="application/json" id="inv-supplier-sites"><%- siteJson %></script>
+</form>
+<%- include('../partials/bottom') %>

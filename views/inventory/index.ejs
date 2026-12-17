@@ -1,0 +1,153 @@
+<%- include('../partials/top') %>
+<%
+  var hasFilter = filters.q || filters.category || filters.location || filters.status;
+  var listUrl = function (changes) {
+    var f = Object.assign({}, filters, changes);
+    var parts = [];
+    ['q', 'category', 'location', 'status'].forEach(function (k) { if (f[k]) parts.push(k + '=' + encodeURIComponent(f[k])); });
+    if (f.sort && f.sort !== 'sku') parts.push('sort=' + f.sort);
+    if (f.dir === 'desc') parts.push('dir=desc');
+    return '/inventory' + (parts.length ? '?' + parts.join('&') : '');
+  };
+  var sortHead = function (key, label, cls) {
+    var active = filters.sort === key;
+    var dir = active && filters.dir === 'asc' ? 'desc' : 'asc';
+    var arrow = active ? (filters.dir === 'desc' ? ' ↓' : ' ↑') : '';
+    return '<th class="' + (cls || '') + '"' + (active ? ' aria-sort="' + (filters.dir === 'desc' ? 'descending' : 'ascending') + '"' : '') +
+      '><a class="sort-link" data-sort="' + key + '" href="' + listUrl({ sort: key, dir: dir }) + '">' + label + arrow + '</a></th>';
+  };
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+-%>
+<header class="page-head">
+  <div>
+    <h1>Inventory</h1>
+    <p class="sub">
+      <%= plural(summary.items, 'item') %> · <%= money(summary.value) %> in stock at cost<% if (summary.reorder) { %> · <a href="<%= listUrl({ status: 'reorder' }) %>"><span class="bad"><%= summary.reorder %> need reordering</span></a><% } %>
+    </p>
+  </div>
+  <div class="actions">
+    <a class="btn" href="/inventory/import"><%- icon('upload', 16) %> Import</a>
+    <details class="inv-menu">
+      <summary class="btn"><%- icon('download', 16) %> Export</summary>
+      <div class="inv-menu-list">
+        <a href="/inventory/export.xlsx"><strong>Excel workbook (.xlsx)</strong><span>Inventory + activity log</span></a>
+        <a href="/inventory/export.csv"><strong>CSV file (.csv)</strong><span>Inventory only</span></a>
+      </div>
+    </details>
+    <a class="btn btn-primary" href="/inventory/new"><%- icon('plus', 16) %> Add item</a>
+  </div>
+</header>
+
+<% if (summary.items === 0) { -%>
+<section class="card">
+  <div class="empty">
+    <strong>Your inventory is empty</strong>
+    Add items one at a time, or load them all at once from an Excel or CSV file.
+    <div class="inv-empty-actions">
+      <a class="btn btn-primary" href="/inventory/new"><%- icon('plus', 16) %> Add item</a>
+      <a class="btn" href="/inventory/import"><%- icon('upload', 16) %> Import from Excel</a>
+    </div>
+  </div>
+</section>
+<% } else { -%>
+<form class="toolbar inv-toolbar" method="get" action="/inventory" role="search" data-inv-filters>
+  <div class="search inv-search">
+    <%- icon('search', 16) %>
+    <input type="search" name="q" value="<%= filters.q %>" placeholder="Search items…" aria-label="Search inventory" data-inv-search autocomplete="off">
+  </div>
+  <select name="category" aria-label="Category" data-inv-select>
+    <option value="">All categories</option>
+<% categories.forEach(function (c) { -%>
+    <option value="<%= c %>"<%= filters.category.toLowerCase() === c.toLowerCase() ? ' selected' : '' %>><%= c %></option>
+<% }) -%>
+  </select>
+  <select name="location" aria-label="Location" data-inv-select>
+    <option value="">All locations</option>
+<% locations.forEach(function (l) { -%>
+    <option value="<%= l %>"<%= filters.location.toLowerCase() === l.toLowerCase() ? ' selected' : '' %>><%= l %></option>
+<% }) -%>
+  </select>
+  <select name="status" aria-label="Status" data-inv-select>
+    <option value="">Any status</option>
+<% Object.keys(statusLabels).forEach(function (k) { -%>
+    <option value="<%= k %>"<%= filters.status === k ? ' selected' : '' %>><%= statusLabels[k] %></option>
+<% }) -%>
+  </select>
+<% if (filters.sort !== 'sku') { -%>
+  <input type="hidden" name="sort" value="<%= filters.sort %>">
+<% } -%>
+<% if (filters.dir === 'desc') { -%>
+  <input type="hidden" name="dir" value="desc">
+<% } -%>
+  <noscript><button class="btn" type="submit">Filter</button></noscript>
+<% if (hasFilter) { -%>
+  <a href="/inventory" data-inv-clear>Clear</a>
+<% } -%>
+</form>
+
+<section class="card flush">
+  <div class="empty" data-inv-none<%- items.length ? ' hidden' : '' %>>
+    <strong>No items match</strong>
+    Try fewer words, or <a href="/inventory">clear the search and filters</a>.
+  </div>
+  <div class="table-wrap"<%- items.length ? '' : ' hidden' %>>
+    <table class="table inv-table" data-inv-table>
+      <thead>
+        <tr>
+          <%- sortHead('sku', 'SKU') %>
+          <%- sortHead('name', 'Item') %>
+          <%- sortHead('category', 'Category', 'hide-sm') %>
+          <%- sortHead('location', 'Location', 'hide-sm') %>
+          <%- sortHead('supplier', 'Supplier', 'hide-md') %>
+          <%- sortHead('quantity', 'Qty', 'right') %>
+          <%- sortHead('unit_cost', 'Unit cost', 'right hide-md') %>
+          <%- sortHead('value', 'Total value', 'right hide-sm') %>
+          <%- sortHead('status', 'Status') %>
+        </tr>
+      </thead>
+      <tbody>
+<% items.forEach(function (it) {
+     var search = [it.sku, it.name, it.category, it.location, it.supplier, it.notes].join(' ').toLowerCase(); -%>
+        <tr data-href="/inventory/<%= it.id %>" data-search="<%= search %>" data-qty="<%= it.quantity %>" data-value="<%= it.total_value %>" tabindex="-1">
+          <td class="nowrap strong"><a href="/inventory/<%= it.id %>"><%= it.sku %></a></td>
+          <td>
+            <span class="inv-name"><%= it.name %></span>
+<% if (it.datasheet_url) { -%>
+            <a class="inv-link" href="<%= it.datasheet_url %>" target="_blank" rel="noopener noreferrer" title="Open datasheet link"><%- icon('link', 14) %></a>
+<% } -%>
+<% if (it.datasheet_file) { -%>
+            <a class="inv-link" href="/inventory/<%= it.id %>/datasheet" target="_blank" title="Open attached datasheet (<%= it.datasheet_file %>)"><%- icon('file', 14) %></a>
+<% } -%>
+<% if (it.supplier_url) { -%>
+            <a class="inv-link" href="<%= it.supplier_url %>" target="_blank" rel="noopener noreferrer" title="Open supplier website"><%- icon('external', 14) %></a>
+<% } -%>
+          </td>
+          <td class="hide-sm"><%= it.category || '—' %></td>
+          <td class="hide-sm nowrap"><%= it.location || '—' %></td>
+          <td class="hide-md"><%= it.supplier || '—' %></td>
+          <td class="right num"><%= numberText(it.quantity) %></td>
+          <td class="right num hide-md"><%= money(it.unit_cost) %></td>
+          <td class="right num hide-sm"><%= money(it.total_value) %></td>
+          <td>
+<% if (it.out_of_stock) { -%>
+            <span class="pill inv-out">Out of stock</span>
+<% } else if (it.needs_reorder) { -%>
+            <span class="pill inv-reorder">Reorder</span>
+<% } else { -%>
+            <span class="pill inv-ok">OK</span>
+<% } -%>
+          </td>
+        </tr>
+<% }) -%>
+      </tbody>
+    </table>
+  </div>
+  <p class="table-note inv-totals"<%- items.length ? '' : ' hidden' %>>
+    <span data-inv-count><%= plural(items.length, 'item') %></span><%= hasFilter ? ' shown' : '' %> ·
+    <span data-inv-units><%= numberText(totals.units) %></span> units ·
+    <strong data-inv-value data-symbol="<%= shop.currency %>"><%= money(totals.value) %></strong> at cost
+  </p>
+</section>
+<p class="hint inv-keys">Tip: press <kbd>/</kbd> to search, <kbd>↑</kbd> <kbd>↓</kbd> to move between items and <kbd>Enter</kbd> to open one.</p>
+<% } -%>
+<%- include('../partials/bottom') %>

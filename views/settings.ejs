@@ -1,0 +1,358 @@
+<%- include('partials/top', { narrow: true }) %>
+<header class="page-head">
+  <div>
+    <h1>Settings</h1>
+    <p class="sub">Your business details, invoice defaults, inventory and money options, email<%= desktop ? '' : ', password' %> and backups.</p>
+  </div>
+</header>
+
+<nav class="settings-nav" aria-label="Sections">
+  <a class="chip" href="#business">Business</a>
+  <a class="chip" href="#invoicing">Invoices and tax</a>
+  <a class="chip" href="#appearance">Appearance</a>
+  <a class="chip" href="#inventory">Inventory</a>
+  <a class="chip" href="#money">Money</a>
+  <a class="chip" href="#email">Email</a>
+<% if (!desktop) { -%>
+  <a class="chip" href="#password">Password</a>
+<% } -%>
+  <a class="chip" href="#backup">Backup</a>
+  <a class="chip" href="#import">Bring in data</a>
+</nav>
+
+<section class="card" id="business">
+  <h2>Business details</h2>
+  <p class="hint">Shown at the top of every invoice.</p>
+
+  <div class="field">
+    <span class="label">Logo</span>
+    <div class="logo-row">
+      <div class="logo-preview">
+<% if (shop.hasLogo) { -%>
+        <img src="/logo?v=<%= shop.logoVersion %>" alt="Current logo">
+<% } else { -%>
+        No logo yet
+<% } -%>
+      </div>
+      <form method="post" action="/settings/logo" data-logo-form>
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <input type="hidden" name="logo" data-logo-data>
+        <input type="file" accept="image/*" hidden data-logo-file aria-label="Choose a logo picture">
+        <button class="btn" type="button" data-logo-pick><%= shop.hasLogo ? 'Change logo' : 'Upload logo' %></button>
+      </form>
+<% if (shop.hasLogo) { -%>
+      <form method="post" action="/settings/logo/delete" data-confirm="Remove the logo from invoices?">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <button class="btn btn-ghost btn-danger" type="submit">Remove</button>
+      </form>
+<% } -%>
+    </div>
+    <p class="hint" data-logo-error>Any picture file works. A wide logo on a white or clear background looks best.</p>
+  </div>
+
+  <form method="post" action="/settings/business">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <div class="field">
+      <label for="business_name">Business name</label>
+      <input type="text" id="business_name" name="business_name" value="<%= s.business_name %>" maxlength="120" required>
+    </div>
+    <div class="field">
+      <label for="business_address">Address</label>
+      <textarea id="business_address" name="business_address" maxlength="400" rows="3" style="min-height: 76px" placeholder="Street&#10;City, State ZIP"><%= s.business_address %></textarea>
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <label for="business_phone">Phone</label>
+        <input type="tel" id="business_phone" name="business_phone" value="<%= s.business_phone %>" maxlength="60">
+      </div>
+      <div class="field">
+        <label for="business_email">Email</label>
+        <input type="email" id="business_email" name="business_email" value="<%= s.business_email %>" maxlength="200">
+      </div>
+    </div>
+    <div class="field">
+      <label for="business_website">Website</label>
+      <input type="text" id="business_website" name="business_website" value="<%= s.business_website %>" maxlength="200" placeholder="www.example.com">
+    </div>
+    <button class="btn btn-primary" type="submit">Save business details</button>
+  </form>
+</section>
+
+<section class="card" id="invoicing">
+  <h2>Invoices and tax</h2>
+  <p class="hint">Starting values for new invoices. You can still change the tax and dates on each invoice.</p>
+  <form method="post" action="/settings/invoicing">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <div class="field-row three">
+      <div class="field">
+        <label for="tax_rate">Tax rate (%)</label>
+        <input type="text" inputmode="decimal" id="tax_rate" name="tax_rate" value="<%= Number(s.tax_rate) || 0 %>">
+      </div>
+      <div class="field">
+        <label for="tax_label">Tax name</label>
+        <input type="text" id="tax_label" name="tax_label" value="<%= s.tax_label %>" maxlength="30" placeholder="Tax, Sales tax, VAT, GST…">
+      </div>
+      <div class="field">
+        <label for="currency_symbol">Currency symbol</label>
+        <input type="text" id="currency_symbol" name="currency_symbol" value="<%= s.currency_symbol %>" maxlength="6">
+      </div>
+    </div>
+    <div class="field">
+      <label class="check">
+        <input type="checkbox" name="tax_labor" value="1"<%= s.tax_labor === '1' ? ' checked' : '' %>>
+        Charge tax on labor as well as parts
+      </label>
+      <p class="hint">Untick this if repair labor is not taxed where you are. Parts are always taxed.</p>
+    </div>
+    <div class="field-row three">
+      <div class="field">
+        <label for="invoice_prefix">Invoice number prefix</label>
+        <input type="text" id="invoice_prefix" name="invoice_prefix" value="<%= s.invoice_prefix %>" maxlength="12">
+      </div>
+      <div class="field">
+        <label for="next_invoice_number">Next invoice number</label>
+        <input type="text" inputmode="numeric" id="next_invoice_number" name="next_invoice_number" value="<%= s.next_invoice_number %>">
+      </div>
+      <div class="field">
+        <label for="due_days">Payment due after (days)</label>
+        <input type="text" inputmode="numeric" id="due_days" name="due_days" value="<%= s.due_days %>">
+      </div>
+    </div>
+    <div class="field">
+      <label for="invoice_footer">Message at the bottom of every invoice</label>
+      <textarea id="invoice_footer" name="invoice_footer" maxlength="600" rows="2" style="min-height: 60px" placeholder="Thank you note, warranty or payment terms"><%= s.invoice_footer %></textarea>
+    </div>
+    <div class="field">
+      <label for="paper_size">Paper size for PDFs</label>
+      <select id="paper_size" name="paper_size" style="max-width: 240px">
+        <option value="LETTER"<%= s.paper_size === 'A4' ? '' : ' selected' %>>US Letter</option>
+        <option value="A4"<%= s.paper_size === 'A4' ? ' selected' : '' %>>A4</option>
+      </select>
+    </div>
+    <button class="btn btn-primary" type="submit">Save invoice settings</button>
+  </form>
+</section>
+
+<section class="card" id="appearance">
+  <h2>Appearance</h2>
+  <form method="post" action="/settings/appearance" class="inline-form">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <div class="field" style="margin: 0">
+      <label for="theme">Colours</label>
+      <select id="theme" name="theme" style="max-width: 240px">
+        <option value="system"<%= s.theme !== 'light' && s.theme !== 'dark' ? ' selected' : '' %>>Same as this computer</option>
+        <option value="light"<%= s.theme === 'light' ? ' selected' : '' %>>Light</option>
+        <option value="dark"<%= s.theme === 'dark' ? ' selected' : '' %>>Dark</option>
+      </select>
+    </div>
+    <button class="btn btn-primary" type="submit">Save</button>
+  </form>
+</section>
+
+<section class="card" id="inventory">
+  <h2>Inventory</h2>
+  <p class="hint">Starting values for new inventory items.</p>
+  <form method="post" action="/settings/inventory">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <div class="field-row">
+      <div class="field">
+        <label for="inventory_default_category">Default category</label>
+        <input type="text" id="inventory_default_category" name="inventory_default_category" value="<%= s.inventory_default_category %>" maxlength="80" list="inventory-categories" placeholder="None">
+        <datalist id="inventory-categories">
+<% inventoryCategories.forEach(function (c) { -%>
+          <option value="<%= c %>">
+<% }) -%>
+        </datalist>
+      </div>
+      <div class="field">
+        <label for="inventory_default_reorder">Default reorder level</label>
+        <input type="text" inputmode="decimal" id="inventory_default_reorder" name="inventory_default_reorder" value="<%= s.inventory_default_reorder %>">
+      </div>
+    </div>
+    <button class="btn btn-primary" type="submit">Save inventory settings</button>
+  </form>
+</section>
+
+<section class="card" id="money">
+  <h2>Money</h2>
+  <p class="hint">How invoices and stock show up in your income and expenses.</p>
+  <form method="post" action="/settings/money">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <div class="field">
+      <label class="check">
+        <input type="checkbox" name="ledger_post_payments" value="1"<%= s.ledger_post_payments !== '0' ? ' checked' : '' %>>
+        Add invoice payments to income automatically
+      </label>
+      <p class="hint">Each payment you record on an invoice appears under Income &amp; expenses. Deleting the payment removes it again.</p>
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <label for="ledger_payment_category">Category for invoice payments</label>
+        <select id="ledger_payment_category" name="ledger_payment_category">
+<% incomeCategories.forEach(function (c) { -%>
+          <option value="<%= c.id %>"<%= c.id === paymentCategoryId ? ' selected' : '' %>><%= c.icon %> <%= c.name %></option>
+<% }) -%>
+        </select>
+      </div>
+      <div class="field">
+        <label for="ledger_stock_category">Category for stock you buy</label>
+        <select id="ledger_stock_category" name="ledger_stock_category">
+<% expenseCategories.forEach(function (c) { -%>
+          <option value="<%= c.id %>"<%= c.id === stockCategoryId ? ' selected' : '' %>><%= c.icon %> <%= c.name %></option>
+<% }) -%>
+        </select>
+        <p class="hint">Used when you receive stock and tick “record the cost as an expense”.</p>
+      </div>
+    </div>
+    <button class="btn btn-primary" type="submit">Save money settings</button>
+  </form>
+</section>
+
+<section class="card" id="email">
+  <div class="card-head">
+    <h2>Email</h2>
+    <span class="pill <%= emailReady ? 'st-paid' : 'st-draft' %>"><%= emailReady ? 'Set up' : 'Not set up' %></span>
+  </div>
+  <p class="hint" style="margin: -8px 0 14px">Invoices are sent from your own email account, so replies come back to you. Your email provider calls these “SMTP” settings.</p>
+  <form method="post" action="/settings/email">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <div class="field-row">
+      <div class="field">
+        <label for="smtp_host">Mail server</label>
+        <input type="text" id="smtp_host" name="smtp_host" value="<%= s.smtp_host %>" maxlength="200" placeholder="smtp.gmail.com" autocomplete="off">
+      </div>
+      <div class="field">
+        <label for="smtp_port">Port</label>
+        <input type="text" inputmode="numeric" id="smtp_port" name="smtp_port" value="<%= s.smtp_port %>" placeholder="465" autocomplete="off">
+      </div>
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <label for="smtp_user">Username</label>
+        <input type="text" id="smtp_user" name="smtp_user" value="<%= s.smtp_user %>" maxlength="200" placeholder="you@example.com" autocomplete="off">
+      </div>
+      <div class="field">
+        <label for="smtp_pass">Password</label>
+        <input type="password" id="smtp_pass" name="smtp_pass" maxlength="500" placeholder="<%= hasSmtpPassword ? 'Saved. Leave empty to keep it' : '' %>" autocomplete="new-password">
+      </div>
+    </div>
+    <div class="field">
+      <label for="smtp_from">Send from address</label>
+      <input type="email" id="smtp_from" name="smtp_from" value="<%= s.smtp_from %>" maxlength="200" placeholder="<%= s.business_email || 'Same as your business email' %>" autocomplete="off">
+      <p class="hint">Leave empty to use your business email.</p>
+    </div>
+    <p class="hint" style="margin: 0 0 14px"><strong>Using Gmail?</strong> Mail server <code>smtp.gmail.com</code>, port <code>465</code>, username is your Gmail address, and the password is an “app password” that you create in your Google account under Security (2-Step Verification must be on).</p>
+    <div class="form-actions">
+      <button class="btn btn-primary" type="submit">Save email settings</button>
+<% if (emailReady) { -%>
+      <button class="btn" type="submit" formaction="/settings/email/test" formnovalidate data-busy-text="Sending…">Send a test email</button>
+<% } -%>
+    </div>
+  </form>
+</section>
+
+<% if (!desktop) { -%>
+<section class="card" id="password">
+  <h2>Shop password</h2>
+  <p class="hint">Everyone signs in with this one password. Changing it signs out all other devices.</p>
+  <form method="post" action="/settings/password">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <div class="field" style="max-width: 320px">
+      <label for="current">Current password</label>
+      <input type="password" id="current" name="current" autocomplete="current-password" required>
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <label for="password-new">New password</label>
+        <input type="password" id="password-new" name="password" autocomplete="new-password" minlength="8" required>
+      </div>
+      <div class="field">
+        <label for="confirm">New password again</label>
+        <input type="password" id="confirm" name="confirm" autocomplete="new-password" minlength="8" required>
+      </div>
+    </div>
+    <button class="btn btn-primary" type="submit">Change password</button>
+  </form>
+</section>
+<% } -%>
+
+<section class="card" id="backup">
+  <h2>Backup</h2>
+  <p class="hint">Download a copy of everything (customers, jobs, invoices, inventory, income and expenses, receipts and settings) as one file. Do this regularly and keep the file somewhere safe, like a USB stick or cloud drive.</p>
+  <div class="form-actions" style="margin-bottom: 18px">
+    <a class="btn" href="/settings/backup"><%- icon('download', 16) %> Download backup</a>
+<% if (desktop && backupsDir) { -%>
+    <form method="post" action="/settings/open-folder">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <button class="btn btn-ghost" type="submit"><%- icon('file', 16) %> Open data folder</button>
+    </form>
+<% } -%>
+  </div>
+
+<% if (backupsDir) { -%>
+  <h3 class="subhead">Automatic backups</h3>
+  <form method="post" action="/settings/auto-backup" class="inline-form">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <label class="check" style="margin: 0">
+      <input type="checkbox" name="auto_backup" value="1"<%= s.auto_backup !== '0' ? ' checked' : '' %>>
+      Save a copy once a day, keeping the newest
+    </label>
+    <input type="text" inputmode="numeric" name="backup_keep" value="<%= s.backup_keep %>" aria-label="How many to keep" style="width: 64px">
+    <button class="btn" type="submit">Save</button>
+  </form>
+  <p class="hint">Saved in <code><%= backupsDir %></code><%= desktop ? '' : ' on the server' %>. A copy there does not protect you if this computer is lost, so download one now and then too.</p>
+<% if (backupList.length) { -%>
+  <div class="table-wrap" style="margin-top: 10px">
+    <table class="table compact">
+      <thead><tr><th>Backup</th><th class="hide-sm">Saved</th><th class="right">Size</th><th></th></tr></thead>
+      <tbody>
+<% backupList.forEach(function (b) { -%>
+        <tr>
+          <td><%= b.kind === 'auto' ? 'Daily backup' : b.kind === 'before-restore' ? 'Before a restore' : b.name %></td>
+          <td class="hide-sm nowrap"><%= fmtDateTime(b.modified) %></td>
+          <td class="right num"><%= (b.size / 1048576).toFixed(1) %> MB</td>
+          <td class="right nowrap">
+            <a class="btn btn-sm btn-ghost" href="/settings/backups/<%= encodeURIComponent(b.name) %>">Download</a>
+            <form method="post" action="/settings/restore/<%= encodeURIComponent(b.name) %>" style="display: inline" data-confirm="Replace everything in Office Manager with this backup? What you have now is saved first, so this can be undone.">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <button class="btn btn-sm" type="submit">Restore</button>
+            </form>
+          </td>
+        </tr>
+<% }) -%>
+      </tbody>
+    </table>
+  </div>
+<% } -%>
+<% } -%>
+
+  <h3 class="subhead">Restore from a backup file</h3>
+  <form method="post" action="/settings/restore?_csrf=<%= encodeURIComponent(csrfToken) %>" enctype="multipart/form-data" class="inline-form" data-confirm="Replace everything in Office Manager with this backup?<%= backupsDir ? ' What you have now is saved first, so this can be undone.' : '' %>" data-busy-text="Restoring…">
+    <input type="file" name="file" accept=".db,application/octet-stream" required aria-label="Backup file">
+    <button class="btn" type="submit"><%- icon('upload', 16) %> Restore</button>
+  </form>
+  <p class="hint">Replaces all data with the backup's. Your <%= desktop ? 'settings here' : 'password' %> stays the same. Works with Office Manager backups and with backups from the RDS Electronics CRM.</p>
+</section>
+
+<section class="card" id="import">
+  <h2>Bring in data from your other apps</h2>
+  <p class="hint">Office Manager replaces the separate CRM, Inventory Manager and Ledgerly apps. Bring your data over once; nothing you already have here is removed.</p>
+
+  <h3 class="subhead">RDS Electronics CRM</h3>
+  <p class="hint">Use <strong>Restore from a backup file</strong> above with your CRM backup (or its <code>data/rds.db</code> file). Do this first, because a restore replaces everything.</p>
+
+  <h3 class="subhead">Inventory Manager</h3>
+  <form method="post" action="/settings/import/inventory-manager?_csrf=<%= encodeURIComponent(csrfToken) %>" enctype="multipart/form-data" class="inline-form" data-busy-text="Importing…">
+    <input type="file" name="file" accept=".db" required aria-label="Inventory Manager data file">
+    <button class="btn" type="submit"><%- icon('upload', 16) %> Import items</button>
+  </form>
+  <p class="hint">Choose <code>inventory.db</code> (in Inventory Manager use <em>Help → Open data folder</em>, or a backup from its <em>Backups</em> folder). Items, their stock history, supplier websites and attached datasheets are added; SKUs you already have are left alone. You can also import an Excel or CSV list on the <a href="/inventory/import">Inventory import</a> page.</p>
+
+  <h3 class="subhead">Ledgerly (income &amp; expenses)</h3>
+  <form method="post" action="/settings/import/ledgerly?_csrf=<%= encodeURIComponent(csrfToken) %>" enctype="multipart/form-data" class="inline-form" data-busy-text="Importing…">
+    <input type="file" name="file" accept=".json,application/json" required aria-label="Ledgerly backup file">
+    <button class="btn" type="submit"><%- icon('upload', 16) %> Import transactions</button>
+  </form>
+  <p class="hint">In Ledgerly, go to <em>Backup &amp; Sync → Back up now</em> and choose the full backup (with receipts). Categories, transactions, receipts, recurring payments, bank accounts and import rules are added; transactions you already have are skipped.</p>
+</section>
+<%- include('partials/bottom') %>

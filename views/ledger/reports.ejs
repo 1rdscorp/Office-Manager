@@ -1,0 +1,129 @@
+<%- include('../partials/top') %>
+<%
+  var kinds = [
+    { key: 'monthly', label: 'Monthly', href: '/money/reports?kind=monthly&year=' + r.year + '&month=' + r.month },
+    { key: 'annual', label: 'Annual', href: '/money/reports?kind=annual&year=' + r.year },
+    { key: 'yoy', label: 'Year over year', href: '/money/reports?kind=yoy' },
+  ];
+  var prev, next;
+  if (r.kind === 'monthly') {
+    var pm = r.month === 1 ? 12 : r.month - 1, py = r.month === 1 ? r.year - 1 : r.year;
+    var nm = r.month === 12 ? 1 : r.month + 1, ny = r.month === 12 ? r.year + 1 : r.year;
+    prev = { href: '/money/reports?kind=monthly&year=' + py + '&month=' + pm, label: months[pm - 1] + ' ' + py };
+    next = { href: '/money/reports?kind=monthly&year=' + ny + '&month=' + nm, label: months[nm - 1] + ' ' + ny };
+  } else if (r.kind === 'annual') {
+    prev = { href: '/money/reports?kind=annual&year=' + (r.year - 1), label: String(r.year - 1) };
+    next = { href: '/money/reports?kind=annual&year=' + (r.year + 1), label: String(r.year + 1) };
+  }
+  var yearChoices = years.slice();
+  if (yearChoices.indexOf(r.year) === -1) { yearChoices.push(r.year); yearChoices.sort(function (a, b) { return b - a; }); }
+-%>
+<header class="page-head">
+  <div>
+    <h1><%= report.title %></h1>
+    <p class="sub"><%= report.period %> · <%= shop.name %></p>
+  </div>
+  <div class="actions no-print">
+    <button class="btn" type="button" data-print><%- icon('print', 16) %> Print</button>
+    <a class="btn" href="/money/reports/export.xlsx<%= query %>"><%- icon('download', 16) %> Excel</a>
+    <a class="btn" href="/money/reports/export.csv<%= query %>"><%- icon('download', 16) %> CSV</a>
+  </div>
+</header>
+
+<div class="toolbar money-toolbar no-print">
+  <div class="seg" role="group" aria-label="Report">
+<% kinds.forEach(function (k) { -%>
+    <a href="<%= k.href %>"<%- r.kind === k.key ? ' class="active" aria-current="true"' : '' %>><%= k.label %></a>
+<% }) -%>
+  </div>
+<% if (r.kind !== 'yoy') { -%>
+  <div class="stepper-nav">
+    <a class="btn btn-ghost btn-icon" href="<%= prev.href %>" aria-label="Previous: <%= prev.label %>" title="<%= prev.label %>"><%- icon('back', 16) %></a>
+    <form method="get" action="/money/reports" class="period-pick">
+      <input type="hidden" name="kind" value="<%= r.kind %>">
+<% if (r.kind === 'monthly') { -%>
+      <select name="month" aria-label="Month" data-autosubmit>
+<% months.forEach(function (m, i) { -%>
+        <option value="<%= i + 1 %>"<%= i + 1 === r.month ? ' selected' : '' %>><%= m %></option>
+<% }) -%>
+      </select>
+<% } -%>
+      <select name="year" aria-label="Year" data-autosubmit>
+<% yearChoices.forEach(function (y) { -%>
+        <option<%= y === r.year ? ' selected' : '' %>><%= y %></option>
+<% }) -%>
+      </select>
+      <noscript><button class="btn btn-sm" type="submit">Show</button></noscript>
+    </form>
+    <a class="btn btn-ghost btn-icon" href="<%= next.href %>" aria-label="Next: <%= next.label %>" title="<%= next.label %>"><%- icon('arrow', 16) %></a>
+  </div>
+<% } -%>
+</div>
+
+<p class="print-only print-head"><strong><%= shop.name %></strong> — <%= report.title %>, <%= report.period %>. Printed <%= generated %>.</p>
+
+<section class="stats report-stats" aria-label="Summary">
+<% report.stats.forEach(function (s) { -%>
+  <div class="stat">
+    <span class="stat-label"><% if (s.swatch) { %><i class="sw sw-<%= s.swatch %>"></i> <% } %><%= s.label %></span>
+    <span class="stat-value<%= isNegative(s.value) ? ' bad' : '' %>"><%= show(s.value) %></span>
+    <span class="stat-note"><%= s.meta || ' ' %></span>
+  </div>
+<% }) -%>
+</section>
+
+<% if (report.chart && report.chart.labels.length) { -%>
+<section class="card report-chart-card">
+  <div class="card-head">
+    <h2><%= report.chart.title %></h2>
+    <div class="chart-legend">
+      <span><i class="sw sw-income"></i> Income</span>
+      <span><i class="sw sw-expense"></i> Expenses</span>
+    </div>
+  </div>
+  <%- chart %>
+<% if (r.kind !== 'monthly') { -%>
+  <p class="hint no-print">Click a bar to open that <%= r.kind === 'annual' ? 'month' : 'year' %>.</p>
+<% } -%>
+</section>
+<% } -%>
+
+<% report.tables.forEach(function (tbl) { -%>
+<section class="card flush report-table">
+  <div class="card-head pad">
+    <h2><%= tbl.title %></h2>
+<% if (tbl.subtitle) { -%>
+    <span class="muted"><%= tbl.subtitle %></span>
+<% } -%>
+  </div>
+<% if (!tbl.rows.length) { -%>
+  <p class="empty-line muted"><%= tbl.emptyText %></p>
+<% } else { -%>
+  <div class="table-wrap">
+    <table class="table compact<%= tbl.headers.length > 8 ? ' wide' : '' %>">
+      <thead>
+        <tr>
+<% tbl.headers.forEach(function (h, i) { -%>
+          <th<%- tbl.numeric.indexOf(i) !== -1 ? ' class="right"' : '' %>><%= h %></th>
+<% }) -%>
+        </tr>
+      </thead>
+      <tbody>
+<% tbl.rows.forEach(function (row) { -%>
+        <tr class="rk-<%= row.kind %>">
+<% row.cells.forEach(function (cell, i) {
+     var cls = [];
+     if (tbl.numeric.indexOf(i) !== -1) cls.push('right', 'num', 'nowrap');
+     if (isNegative(cell)) cls.push('bad');
+     if (cell.t === 'change') cls.push(cell.v >= 0 ? 'up' : 'down'); -%>
+          <td<%- cls.length ? ' class="' + cls.join(' ') + '"' : '' %>><%= show(cell) %></td>
+<% }) -%>
+        </tr>
+<% }) -%>
+      </tbody>
+    </table>
+  </div>
+<% } -%>
+</section>
+<% }) -%>
+<%- include('../partials/bottom') %>

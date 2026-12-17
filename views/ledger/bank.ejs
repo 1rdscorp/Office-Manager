@@ -1,0 +1,147 @@
+<%- include('../partials/top') %>
+<header class="page-head">
+  <div>
+    <h1>Bank &amp; cards</h1>
+    <p class="sub">Import statements from your bank or card company instead of typing every purchase.</p>
+  </div>
+</header>
+
+<div class="cols money-cols">
+  <section class="card" id="import">
+    <div class="card-head">
+      <h2><%- icon('upload', 18) %> Import a statement</h2>
+    </div>
+<% if (!accounts.length) { -%>
+    <p class="muted">First add the bank account or card the statement is from (on the right). Office Manager uses it to spot lines you have already imported.</p>
+<% } else { -%>
+    <form method="post" action="/money/bank/import?_csrf=<%= csrfToken %>" enctype="multipart/form-data" data-busy-text="Reading…">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <div class="field">
+        <label for="account_id">Account</label>
+        <select id="account_id" name="account_id" required>
+<% accounts.forEach(function (a) { -%>
+          <option value="<%= a.id %>"<%= selectedAccount === a.id ? ' selected' : '' %>><%= a.name %> (<%= a.kind === 'card' ? 'card' : 'bank account' %>)</option>
+<% }) -%>
+        </select>
+      </div>
+      <div class="field">
+        <label for="statement">Statement file</label>
+        <input type="file" id="statement" name="statement" accept=".ofx,.qfx,.qbo,.qif,.csv,.txt,text/csv" required>
+        <p class="hint">Download it from your online banking. OFX, QFX, QBO (Quicken / QuickBooks), QIF and CSV files all work.</p>
+      </div>
+      <label class="check" style="margin-bottom: 14px">
+        <input type="checkbox" name="check_columns" value="1">
+        Let me check the columns of a CSV file first
+      </label>
+      <div class="form-actions">
+        <button class="btn btn-primary" type="submit"><%- icon('upload', 16) %> Read statement</button>
+      </div>
+      <p class="hint">Nothing is saved until you have reviewed the lines on the next page.</p>
+    </form>
+<% } -%>
+  </section>
+
+  <section class="card flush" id="accounts">
+    <div class="card-head pad">
+      <h2><%- icon('bank', 18) %> Accounts</h2>
+    </div>
+<% if (accounts.length) { -%>
+    <div class="table-wrap">
+      <table class="table compact">
+        <tbody>
+<% accounts.forEach(function (a) { -%>
+          <tr data-href="/money/bank/accounts/<%= a.id %>/edit">
+            <td>
+              <a class="strong" href="/money/bank/accounts/<%= a.id %>/edit"><%= a.name %></a>
+              <div class="muted small"><%= a.kind === 'card' ? 'Credit card' : 'Bank account' %><%= a.flip_signs ? ' · charges shown as positive' : '' %></div>
+            </td>
+            <td class="right muted small">
+<% if (a.tx_count) { -%>
+              <a href="/money?period=all&amp;q=<%= encodeURIComponent(a.name) %>"><%= plural(a.tx_count, 'transaction') %></a><br>last <%= fmtDate(a.last_date) %>
+<% } else { -%>
+              nothing imported yet
+<% } -%>
+            </td>
+          </tr>
+<% }) -%>
+        </tbody>
+      </table>
+    </div>
+<% } -%>
+    <form class="pad add-account" method="post" action="/money/bank/accounts">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <div class="field-row">
+        <div class="field">
+          <label for="acc-name">New account</label>
+          <input type="text" id="acc-name" name="name" maxlength="80" placeholder="e.g. Chase business checking" required autocomplete="off">
+        </div>
+        <div class="field">
+          <label for="acc-kind">Kind</label>
+          <select id="acc-kind" name="kind">
+            <option value="bank">Bank account</option>
+            <option value="card">Credit card</option>
+          </select>
+        </div>
+      </div>
+      <label class="check" style="margin-bottom: 12px">
+        <input type="checkbox" name="flip_signs" value="1">
+        The statement shows money I spend as positive numbers
+      </label>
+      <button class="btn" type="submit"><%- icon('plus', 16) %> Add account</button>
+    </form>
+  </section>
+</div>
+
+<section class="card flush" id="rules">
+  <div class="card-head pad">
+    <div>
+      <h2><%- icon('filter', 18) %> Rules</h2>
+      <p class="hint" style="margin: 2px 0 0">When a statement line contains these words, Office Manager files it under the category you choose, or leaves it out.</p>
+    </div>
+  </div>
+<% if (rules.length) { -%>
+  <div class="table-wrap">
+    <table class="table compact">
+      <thead>
+        <tr><th>When the description contains</th><th>Then</th><th aria-label="Actions"></th></tr>
+      </thead>
+      <tbody>
+<% rules.forEach(function (rule) { -%>
+        <tr>
+          <td><code><%= rule.pattern %></code></td>
+          <td><% if (rule.ignore) { %><span class="muted">Skip these lines</span><% } else { %><span class="cat-icon" aria-hidden="true"><%= rule.category_icon %></span> <%= rule.category_name %> <span class="muted small">(<%= rule.category_type === 'income' ? 'income' : 'expense' %>)</span><% } %></td>
+          <td class="right">
+            <form method="post" action="/money/bank/rules/<%= rule.id %>/delete" data-confirm="Delete the rule for “<%= rule.pattern %>”?">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <button class="btn btn-ghost btn-icon" type="submit" aria-label="Delete rule"><%- icon('trash', 15) %></button>
+            </form>
+          </td>
+        </tr>
+<% }) -%>
+      </tbody>
+    </table>
+  </div>
+<% } -%>
+  <form class="pad rule-add" method="post" action="/money/bank/rules">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <div class="field">
+      <label for="rule-pattern">Contains</label>
+      <input type="text" id="rule-pattern" name="pattern" maxlength="100" placeholder="e.g. COMCAST" required autocomplete="off">
+    </div>
+    <div class="field">
+      <label for="rule-category">File under</label>
+      <select id="rule-category" name="category_id" required>
+        <option value="ignore">Skip these lines</option>
+<% ['expense', 'income'].forEach(function (type) { -%>
+        <optgroup label="<%= type === 'income' ? 'Income' : 'Expenses' %>">
+<% categories.filter(function (c) { return c.type === type; }).forEach(function (c) { -%>
+          <option value="<%= c.id %>"><%= c.icon %> <%= c.name %></option>
+<% }) -%>
+        </optgroup>
+<% }) -%>
+      </select>
+    </div>
+    <button class="btn" type="submit"><%- icon('plus', 16) %> Add rule</button>
+  </form>
+</section>
+<%- include('../partials/bottom') %>

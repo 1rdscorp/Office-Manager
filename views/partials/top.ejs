@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en" data-theme="<%= locals.theme || 'system' %>">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="<%= locals.csrfToken || '' %>">
+  <title><%= title %> · <%= locals.shop ? shop.name : 'RDS Electronics' %></title>
+  <link rel="icon" type="image/png" href="/favicon.png">
+  <script src="/js/theme.js?v=<%= assetVersion %>"></script>
+  <link rel="stylesheet" href="/css/app.css?v=<%= assetVersion %>">
+  <link rel="stylesheet" href="/css/inventory.css?v=<%= assetVersion %>">
+  <link rel="stylesheet" href="/css/money.css?v=<%= assetVersion %>">
+  <script src="/js/app.js?v=<%= assetVersion %>" defer></script>
+<% (locals.scripts || []).forEach(function (name) { -%>
+  <script src="/js/<%= name %>.js?v=<%= assetVersion %>" defer></script>
+<% }) -%>
+</head>
+<%
+  var navGroups = [
+    { items: [
+      { href: '/', label: 'Dashboard', icon: 'dashboard', match: /^\/$/ },
+    ] },
+    { label: 'Repairs & sales', items: [
+      { href: '/jobs', label: 'Jobs', icon: 'jobs', match: /^\/jobs/ },
+      { href: '/customers', label: 'Customers', icon: 'customers', match: /^\/customers/ },
+      { href: '/invoices', label: 'Invoices', icon: 'invoices', match: /^\/invoices/ },
+    ] },
+    { label: 'Inventory', items: [
+      { href: '/inventory', label: 'Items', icon: 'box', match: /^\/inventory(?!\/(overview|activity))/ },
+      { href: '/inventory/overview', label: 'Stock overview', icon: 'boxes', match: /^\/inventory\/overview/ },
+      { href: '/inventory/activity', label: 'Stock activity', icon: 'activity', match: /^\/inventory\/activity/ },
+    ] },
+    { label: 'Money', items: [
+      { href: '/money', label: 'Income & expenses', icon: 'wallet', match: /^\/money(?!\/(recurring|reports|bank|categories))/ },
+      { href: '/money/recurring', label: 'Recurring', icon: 'repeat', match: /^\/money\/recurring/ },
+      { href: '/money/reports', label: 'Reports', icon: 'chart', match: /^\/money\/reports/ },
+      { href: '/money/bank', label: 'Bank & cards', icon: 'bank', match: /^\/money\/bank/ },
+      { href: '/money/categories', label: 'Categories', icon: 'tag', match: /^\/money\/categories/ },
+    ] },
+  ];
+  var newItems = [
+    { href: '/jobs/new', label: 'Repair job', icon: 'jobs' },
+    { href: '/customers/new', label: 'Customer', icon: 'customers' },
+    { href: '/inventory/new', label: 'Inventory item', icon: 'box' },
+    { href: '/money/new?type=income', label: 'Income', icon: 'income' },
+    { href: '/money/new?type=expense', label: 'Expense', icon: 'expense' },
+  ];
+  var initials = brandInitials(shop.name);
+  var flash = takeFlash();
+-%>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <a class="brand" href="/">
+      <span class="brand-mark"><%= initials %></span>
+      <span><%= shop.name %></span>
+    </a>
+    <details class="new-menu">
+      <summary class="btn btn-primary btn-block"><%- icon('plus') %> New…</summary>
+      <div class="new-menu-list" role="menu">
+<% newItems.forEach(function (item) { -%>
+        <a role="menuitem" href="<%= item.href %>"><%- icon(item.icon, 16) %> <%= item.label %></a>
+<% }) -%>
+      </div>
+    </details>
+<% navGroups.forEach(function (group) { -%>
+    <nav class="nav" aria-label="<%= group.label || 'Main' %>">
+<% if (group.label) { -%>
+      <div class="nav-label"><%= group.label %></div>
+<% } -%>
+<% group.items.forEach(function (item) { -%>
+      <a href="<%= item.href %>"<%- item.match.test(currentPath) ? ' class="active" aria-current="page"' : '' %>><%- icon(item.icon) %> <%= item.label %></a>
+<% }) -%>
+    </nav>
+<% }) -%>
+    <nav class="nav nav-foot" aria-label="Account">
+      <a href="/settings"<%- /^\/settings/.test(currentPath) ? ' class="active" aria-current="page"' : '' %>><%- icon('settings') %> Settings</a>
+<% if (!desktop) { -%>
+      <form method="post" action="/logout">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <button type="submit"><%- icon('logout') %> Log out</button>
+      </form>
+<% } -%>
+    </nav>
+  </aside>
+
+  <header class="topbar">
+    <a class="brand" href="/">
+      <span class="brand-mark"><%= initials %></span>
+      <span><%= shop.name %></span>
+    </a>
+    <div class="topbar-actions">
+      <a href="/more" aria-label="All pages"><%- icon('menu', 20) %></a>
+      <a href="/settings" aria-label="Settings"><%- icon('settings', 20) %></a>
+<% if (!desktop) { -%>
+      <form method="post" action="/logout">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <button type="submit" aria-label="Log out"><%- icon('logout', 20) %></button>
+      </form>
+<% } -%>
+    </div>
+  </header>
+
+  <main class="main">
+    <div class="page<%= locals.narrow ? ' narrow' : '' %>">
+<% if (flash) { -%>
+      <div class="flash flash-<%= flash.type === 'error' ? 'error' : 'success' %>" role="status">
+        <%- icon(flash.type === 'error' ? 'alert' : 'check') %>
+        <span><%= flash.message %></span>
+      </div>
+<% } -%>

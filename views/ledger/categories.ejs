@@ -1,0 +1,70 @@
+<%- include('../partials/top') %>
+<header class="page-head">
+  <div>
+    <h1>Categories</h1>
+    <p class="sub">How your income and expenses are grouped in lists and reports.</p>
+  </div>
+  <div class="actions">
+    <form method="post" action="/money/categories/restore-defaults" data-confirm="Add back any of the standard categories you deleted? Your own categories are not changed.">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <button class="btn" type="submit">Restore default categories</button>
+    </form>
+    <a class="btn btn-primary" href="/money/categories/new"><%- icon('plus') %> New category</a>
+  </div>
+</header>
+
+<div class="cols money-cols">
+<% [{ type: 'expense', title: 'Expenses', list: expense }, { type: 'income', title: 'Income', list: income }].forEach(function (group) { -%>
+  <section class="card flush">
+    <div class="card-head pad">
+      <h2><%= group.title %></h2>
+      <a class="btn btn-sm btn-ghost" href="/money/categories/new?type=<%= group.type %>"><%- icon('plus', 15) %> Add</a>
+    </div>
+<% if (!group.list.length) { -%>
+    <div class="empty">
+      <strong>No <%= group.type %> categories</strong>
+      Add one, or restore the standard ones.
+    </div>
+<% } else { -%>
+    <div class="table-wrap">
+      <table class="table compact">
+        <thead>
+          <tr>
+            <th>Name</th>
+<% if (group.type === 'expense') { -%>
+            <th class="right">Budget</th>
+<% } -%>
+            <th class="right">Used</th>
+            <th aria-label="Actions"></th>
+          </tr>
+        </thead>
+        <tbody>
+<% group.list.forEach(function (c) { -%>
+          <tr data-href="/money/categories/<%= c.id %>/edit">
+            <td><span class="cat-icon" aria-hidden="true"><%= c.icon || '🏷' %></span> <a href="/money/categories/<%= c.id %>/edit"><%= c.name %></a></td>
+<% if (group.type === 'expense') { -%>
+            <td class="right num nowrap">
+<% if (c.budget) {
+     var over = c.spent > c.budget; -%>
+              <span title="Spent in <%= monthLabel %>: <%= money(c.spent) %>"><span class="<%= over ? 'bad' : 'muted' %>"><%= money(c.spent) %></span> / <%= money(c.budget) %></span>
+              <span class="budget-bar" aria-hidden="true"><i class="<%= over ? 'over' : '' %>" style="width: <%= Math.min(100, Math.round((c.spent / c.budget) * 100)) %>%"></i></span>
+<% } else { -%>
+              <span class="muted">—</span>
+<% } -%>
+            </td>
+<% } -%>
+            <td class="right muted nowrap"><a href="/money?period=all&amp;category=<%= c.id %>"><%= c.tx_count %></a></td>
+            <td class="right nowrap">
+              <a class="btn btn-ghost btn-icon" href="/money/categories/<%= c.id %>/delete" aria-label="Delete <%= c.name %>" title="Delete"><%- icon('trash', 15) %></a>
+            </td>
+          </tr>
+<% }) -%>
+        </tbody>
+      </table>
+    </div>
+<% } -%>
+  </section>
+<% }) -%>
+</div>
+<p class="hint">Budgets are monthly. The bar shows what you have spent in <%= monthLabel %> so far.</p>
+<%- include('../partials/bottom') %>

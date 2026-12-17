@@ -1,0 +1,132 @@
+<%- include('../partials/top') %>
+<%
+  var m = job.mapping || { hasHeader: true, date: -1, description: -1, amount: -1, debit: -1, credit: -1, memo: -1, reference: -1, dateFormat: '' };
+  var split = m.amount < 0 && (m.debit >= 0 || m.credit >= 0);
+  var colName = function (i) {
+    var head = job.header && job.header[i] ? String(job.header[i]).trim() : '';
+    var sample = '';
+    if (job.csvRows) {
+      for (var r = 0; r < job.csvRows.length && !sample; r++) {
+        if (job.csvRows[r] === job.header) continue;
+        var v = job.csvRows[r][i];
+        if (v && String(v).trim()) sample = String(v).trim();
+      }
+    }
+    var label = 'Column ' + (i + 1);
+    if (head) label += ': ' + head;
+    else if (sample) label += ' (e.g. ' + sample.slice(0, 24) + ')';
+    return label;
+  };
+  var cols = [];
+  for (var i = 0; i < job.columns; i++) cols.push(i);
+  var picker = function (name, value, optional) {
+    var out = '<select name="' + name + '" id="col-' + name + '">';
+    if (optional) out += '<option value="-1">None</option>';
+    else if (value < 0) out += '<option value="" selected disabled>Choose…</option>';
+    cols.forEach(function (c) {
+      out += '<option value="' + c + '"' + (c === value ? ' selected' : '') + '>' + colName(c).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;') + '</option>';
+    });
+    return out + '</select>';
+  };
+-%>
+<header class="page-head">
+  <div>
+    <a class="crumb" href="/money/bank?account=<%= acc.id %>#import"><%- icon('back', 14) %> Bank &amp; cards</a>
+    <h1>Match the columns</h1>
+    <p class="sub"><%= job.fileName %> · <%= acc.name %></p>
+  </div>
+</header>
+
+<% if (job.error) { -%>
+<div class="flash flash-error" role="alert"><%= job.error %></div>
+<% } -%>
+
+<% if (job.csvRows && job.csvRows.length) { -%>
+<section class="card flush">
+  <div class="card-head pad"><h2>The start of the file</h2></div>
+  <div class="table-wrap">
+    <table class="table compact csv-preview">
+      <thead>
+        <tr>
+<% cols.forEach(function (c) { -%>
+          <th>Column <%= c + 1 %></th>
+<% }) -%>
+        </tr>
+      </thead>
+      <tbody>
+<% job.csvRows.forEach(function (row) { -%>
+        <tr<%- row === job.header ? ' class="rk-total"' : '' %>>
+<% cols.forEach(function (c) { -%>
+          <td class="clip"><%= row[c] || '' %></td>
+<% }) -%>
+        </tr>
+<% }) -%>
+      </tbody>
+    </table>
+  </div>
+</section>
+<% } -%>
+
+<form class="card" method="post" action="/money/bank/import/<%= token %>/columns" data-columns-form>
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <label class="check" style="margin-bottom: 14px">
+    <input type="checkbox" name="hasHeader" value="1"<%= m.hasHeader ? ' checked' : '' %>>
+    The first row holds column names
+  </label>
+  <div class="field-row">
+    <div class="field">
+      <label for="col-date">Date</label>
+      <%- picker('date', m.date, false) %>
+    </div>
+    <div class="field">
+      <label for="dateFormat">Date format</label>
+      <select name="dateFormat" id="dateFormat">
+        <option value="">Work it out for me</option>
+<% dateFormats.forEach(function (fmt) { -%>
+        <option value="<%= fmt %>"<%= fmt === m.dateFormat ? ' selected' : '' %>><%= fmt.replace('yyyy', 'YYYY').replace('dd', 'DD').replace(/\bd\b/, 'D').replace('yy', 'YY') %></option>
+<% }) -%>
+      </select>
+    </div>
+  </div>
+  <div class="field">
+    <label for="col-description">Description</label>
+    <%- picker('description', m.description, false) %>
+  </div>
+  <div class="field">
+    <span class="label">Amount</span>
+    <div class="ends-row">
+      <label class="check"><input type="radio" name="amount_mode" value="single"<%= split ? '' : ' checked' %> data-amount-mode> One column, minus for money out</label>
+      <label class="check"><input type="radio" name="amount_mode" value="split"<%= split ? ' checked' : '' %> data-amount-mode> Separate money in and money out columns</label>
+    </div>
+  </div>
+  <div class="field" data-amount-single<%= split ? ' hidden' : '' %>>
+    <label for="col-amount">Amount column</label>
+    <%- picker('amount', m.amount, true) %>
+  </div>
+  <div class="field-row" data-amount-split<%= split ? '' : ' hidden' %>>
+    <div class="field">
+      <label for="col-debit">Money out (debit)</label>
+      <%- picker('debit', m.debit, true) %>
+    </div>
+    <div class="field">
+      <label for="col-credit">Money in (credit)</label>
+      <%- picker('credit', m.credit, true) %>
+    </div>
+  </div>
+  <div class="field-row">
+    <div class="field">
+      <label for="col-memo">Extra details <span class="muted">(optional)</span></label>
+      <%- picker('memo', m.memo, true) %>
+    </div>
+    <div class="field">
+      <label for="col-reference">Reference number <span class="muted">(optional)</span></label>
+      <%- picker('reference', m.reference, true) %>
+    </div>
+  </div>
+  <p class="hint">These choices are remembered for <%= acc.name %>, so next time the file is read straight away.</p>
+  <div class="form-actions">
+    <button class="btn btn-primary" type="submit">Continue</button>
+    <a class="btn btn-ghost" href="/money/bank?account=<%= acc.id %>#import">Cancel</a>
+  </div>
+</form>
+<%- include('../partials/bottom') %>

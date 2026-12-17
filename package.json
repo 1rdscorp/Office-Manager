@@ -1,0 +1,90 @@
+{
+  "name": "office-manager",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Office Manager: repair jobs, customers, invoices, inventory and income & expenses in one app",
+  "main": "desktop/main.js",
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning server.js",
+    "dev": "node --disable-warning=ExperimentalWarning --watch server.js",
+    "test": "node --disable-warning=ExperimentalWarning --test \"test/*.test.js\"",
+    "seed": "node --disable-warning=ExperimentalWarning scripts/seed-demo.js",
+    "reset-password": "node --disable-warning=ExperimentalWarning scripts/reset-password.js",
+    "desktop": "electron .",
+    "dist:win": "electron-builder --win --x64 --publish never"
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "dependencies": {
+    "cookie-session": "^2.1.1",
+    "ejs": "^7.0.2",
+    "express": "^5.3.0",
+    "fflate": "^0.8.4",
+    "multer": "^2.5.0",
+    "nodemailer": "^10.6.0",
+    "pdfkit": "^0.20.2"
+  },
+  "devDependencies": {
+    "electron": "^45.8.1",
+    "electron-builder": "^26.18.0"
+  },
+  "author": "RDS Corp",
+  "homepage": "https://github.com/1rdscorp/Office-Manager",
+  "build": {
+    "appId": "com.rdscorp.officemanager",
+    "productName": "Office Manager",
+    "copyright": "RDS Corp",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "package.json",
+      "desktop/**",
+      "src/**",
+      "views/**",
+      "public/**",
+      "assets/**",
+      "!**/*.md",
+      "!test/**",
+      "!scripts/**",
+      "!data/**",
+      "!samples/**"
+    ],
+    "extraMetadata": {
+      "main": "desktop/main.js"
+    },
+    "asar": true,
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico",
+      "artifactName": "OfficeManager-${version}-${os}-${arch}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowElevation": true,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Office Manager",
+      "artifactName": "OfficeManager-Setup-${version}.${ext}",
+      "uninstallDisplayName": "Office Manager",
+      "deleteAppDataOnUninstall": false
+    }
+  }
+}

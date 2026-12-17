@@ -1,0 +1,140 @@
+<%- include('../partials/top') %>
+<header class="page-head">
+  <div>
+    <h1>Stock overview</h1>
+    <p class="sub">What you have, what it is worth, and what to order.</p>
+  </div>
+  <div class="actions">
+    <a class="btn" href="/inventory/export.xlsx"><%- icon('download', 16) %> Export to Excel</a>
+  </div>
+</header>
+
+<section class="stats" aria-label="At a glance">
+  <a class="stat" href="/inventory">
+    <span class="stat-label"><%- icon('box', 16) %> Items</span>
+    <span class="stat-value"><%= summary.items %></span>
+    <span class="stat-note"><%= numberText(summary.units) %> units in stock</span>
+  </a>
+  <div class="stat">
+    <span class="stat-label"><%- icon('wallet', 16) %> Stock value</span>
+    <span class="stat-value"><%= money(summary.value) %></span>
+    <span class="stat-note">at unit cost</span>
+  </div>
+  <a class="stat" href="/inventory?status=reorder">
+    <span class="stat-label"><%- icon('alert', 16) %> Needs reorder</span>
+    <span class="stat-value<%= summary.reorder ? ' bad' : '' %>"><%= summary.reorder %></span>
+    <span class="stat-note"><%= summary.outOfStock %> out of stock</span>
+  </a>
+  <a class="stat" href="/inventory?status=nodatasheet">
+    <span class="stat-label"><%- icon('file', 16) %> Missing datasheet</span>
+    <span class="stat-value"><%= summary.missingDatasheet %></span>
+    <span class="stat-note">no link or file</span>
+  </a>
+</section>
+
+<section class="card flush">
+  <div class="card-head">
+    <h2>Items needing reorder</h2>
+<% if (reorderCount) { -%>
+    <a href="/inventory?status=reorder">Show in list</a>
+<% } -%>
+  </div>
+<% if (groups.length === 0) { -%>
+  <p class="empty">Everything is above its reorder level.</p>
+<% } else { -%>
+<% groups.forEach(function (g) {
+     var short = g.items.reduce(function (sum, it) { return sum + Math.max(0, it.reorder_level - it.quantity); }, 0); -%>
+  <div class="inv-group">
+    <div class="inv-group-head">
+      <strong><%= g.supplier || 'No supplier' %></strong>
+      <span class="muted"><%= plural(g.items.length, 'item') %></span>
+<% if (g.website) { -%>
+      <a href="<%= g.website %>" target="_blank" rel="noopener noreferrer"><%- icon('external', 14) %> Website</a>
+<% } -%>
+    </div>
+    <div class="table-wrap">
+      <table class="table inv-fixed">
+        <thead>
+          <tr>
+            <th>SKU</th>
+            <th>Item</th>
+            <th class="hide-sm">Location</th>
+            <th class="right">In stock</th>
+            <th class="right">Reorder level</th>
+            <th class="right hide-sm">Unit cost</th>
+          </tr>
+        </thead>
+        <tbody>
+<% g.items.forEach(function (it) { -%>
+          <tr data-href="/inventory/<%= it.id %>">
+            <td class="nowrap strong"><a href="/inventory/<%= it.id %>"><%= it.sku %></a></td>
+            <td><%= it.name %></td>
+            <td class="hide-sm"><%= it.location || '—' %></td>
+            <td class="right num<%= it.out_of_stock ? ' bad' : '' %>"><%= numberText(it.quantity) %></td>
+            <td class="right num"><%= numberText(it.reorder_level) %></td>
+            <td class="right num hide-sm"><%= money(it.unit_cost) %></td>
+          </tr>
+<% }) -%>
+        </tbody>
+      </table>
+    </div>
+  </div>
+<% }) -%>
+<% } -%>
+</section>
+
+<div class="cols">
+  <section class="card flush">
+    <div class="card-head">
+      <h2>Stock value by category</h2>
+      <span class="muted">at unit cost</span>
+    </div>
+<% if (byCategory.length === 0) { -%>
+    <p class="empty">No items yet.</p>
+<% } else { -%>
+    <ul class="rows inv-bars">
+<% byCategory.forEach(function (c) {
+     var pct = Math.max(0, Math.round((Number(c.value) || 0) / maxCategoryValue * 100)); -%>
+      <li>
+        <div class="row-main">
+          <a href="/inventory?category=<%= encodeURIComponent(c.category === 'Uncategorized' ? '' : c.category) %>"><%= c.category %></a>
+          <div class="inv-bar" aria-hidden="true"><span style="width: <%= pct %>%"></span></div>
+        </div>
+        <div class="row-side">
+          <strong><%= money(Number(c.value) || 0) %></strong>
+          <span class="muted"><%= plural(c.items, 'item') %></span>
+        </div>
+      </li>
+<% }) -%>
+    </ul>
+<% } -%>
+  </section>
+
+  <section class="card flush">
+    <div class="card-head">
+      <h2>Missing a datasheet</h2>
+<% if (summary.missingDatasheet) { -%>
+      <a href="/inventory?status=nodatasheet">Show in list</a>
+<% } -%>
+    </div>
+<% if (missing.length === 0) { -%>
+    <p class="empty">Every item has a datasheet link or file.</p>
+<% } else { -%>
+    <ul class="rows">
+<% missing.slice(0, 12).forEach(function (it) { -%>
+      <li>
+        <div class="row-main">
+          <a href="/inventory/<%= it.id %>"><%= it.name %></a>
+          <div><%= it.sku %><% if (it.supplier) { %> · <%= it.supplier %><% } %></div>
+        </div>
+        <div class="row-side"><a href="/inventory/<%= it.id %>/edit">Add link</a></div>
+      </li>
+<% }) -%>
+    </ul>
+<% if (summary.missingDatasheet > 12) { -%>
+    <p class="table-note"><a href="/inventory?status=nodatasheet">And <%= summary.missingDatasheet - 12 %> more</a></p>
+<% } -%>
+<% } -%>
+  </section>
+</div>
+<%- include('../partials/bottom') %>

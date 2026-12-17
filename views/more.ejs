@@ -1,0 +1,55 @@
+<%- include('partials/top') %>
+<header class="page-head">
+  <div>
+    <h1>All pages</h1>
+  </div>
+</header>
+
+<section class="card" id="new">
+  <h2>Add something new</h2>
+  <div class="more-list" style="margin-top: 12px">
+    <a href="/jobs/new"><%- icon('jobs') %> Repair job</a>
+    <a href="/customers/new"><%- icon('customers') %> Customer</a>
+    <a href="/inventory/new"><%- icon('box') %> Inventory item</a>
+    <a href="/money/new?type=income"><%- icon('income') %> Income</a>
+    <a href="/money/new?type=expense"><%- icon('expense') %> Expense</a>
+  </div>
+</section>
+
+<section class="card">
+  <h2>Repairs &amp; sales</h2>
+  <div class="more-list" style="margin-top: 12px">
+    <a href="/jobs"><%- icon('jobs') %> Jobs</a>
+    <a href="/customers"><%- icon('customers') %> Customers</a>
+    <a href="/invoices"><%- icon('invoices') %> Invoices</a>
+  </div>
+</section>
+
+<section class="card">
+  <h2>Inventory</h2>
+  <div class="more-list" style="margin-top: 12px">
+    <a href="/inventory"><%- icon('box') %> Items</a>
+    <a href="/inventory/overview"><%- icon('boxes') %> Stock overview</a>
+    <a href="/inventory/activity"><%- icon('activity') %> Stock activity</a>
+  </div>
+</section>
+
+<section class="card">
+  <h2>Money</h2>
+  <div class="more-list" style="margin-top: 12px">
+    <a href="/money"><%- icon('wallet') %> Income &amp; expenses</a>
+    <a href="/money/recurring"><%- icon('repeat') %> Recurring</a>
+    <a href="/money/reports"><%- icon('chart') %> Reports</a>
+    <a href="/money/bank"><%- icon('bank') %> Bank &amp; cards</a>
+    <a href="/money/categories"><%- icon('tag') %> Categories</a>
+  </div>
+</section>
+
+<section class="card">
+  <h2>Office</h2>
+  <div class="more-list" style="margin-top: 12px">
+    <a href="/settings"><%- icon('settings') %> Settings</a>
+    <a href="/settings#backup"><%- icon('database') %> Backup &amp; restore</a>
+  </div>
+</section>
+<%- include('partials/bottom') %>

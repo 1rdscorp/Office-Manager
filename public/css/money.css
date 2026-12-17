@@ -1,0 +1,639 @@
+/* Income & expenses pages. Builds on app.css; only what the money pages need. */
+
+.money-table .small,
+.small {
+  font-size: 13px;
+}
+
+.strong {
+  font-weight: 600;
+}
+
+.cat-icon {
+  display: inline-block;
+  width: 1.4em;
+  text-align: center;
+}
+
+.warn {
+  color: var(--warn);
+}
+
+.dim td {
+  opacity: 0.55;
+}
+
+.push-right {
+  margin-left: auto;
+}
+
+/* ---- Toolbar: period switch, month stepper, filters ---- */
+
+.money-toolbar {
+  align-items: center;
+}
+
+.stepper-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.stepper-nav strong {
+  min-width: 118px;
+  text-align: center;
+  font-weight: 600;
+}
+
+.money-filters,
+.period-pick {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  flex: 1 1 420px;
+}
+
+.period-pick {
+  flex: 0 0 auto;
+}
+
+.money-filters select,
+.period-pick select {
+  width: auto;
+  min-width: 0;
+  flex: 0 1 190px;
+}
+
+.period-pick select {
+  flex: 0 0 auto;
+}
+
+.money-filters .search {
+  flex: 1 1 220px;
+  max-width: 360px;
+}
+
+/* ---- Export menu ---- */
+
+.menu-pop {
+  position: relative;
+}
+
+.menu-pop > summary {
+  list-style: none;
+}
+
+.menu-pop > summary::-webkit-details-marker {
+  display: none;
+}
+
+.menu-pop-list {
+  position: absolute;
+  right: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  min-width: 220px;
+  margin-top: 6px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+}
+
+.menu-pop-list a {
+  padding: 8px 10px;
+  border-radius: 7px;
+  color: var(--ink);
+}
+
+.menu-pop-list a:hover {
+  background: var(--accent-soft);
+  text-decoration: none;
+}
+
+/* ---- Transaction list grouped by day ---- */
+
+.money-table .pick {
+  width: 1%;
+  padding-right: 4px;
+}
+
+.money-table .pick input,
+.review-table .pick input {
+  width: 16px;
+  height: 16px;
+  margin: 2px 0 0;
+  accent-color: var(--accent);
+}
+
+.money-table tbody + tbody {
+  border-top: 0;
+}
+
+.money-table .day-row th {
+  padding-top: 9px;
+  padding-bottom: 9px;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.money-table .day-row th.right {
+  font-weight: 600;
+}
+
+.bulk-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 20px;
+  border-bottom: 1px solid var(--line);
+  background: var(--accent-soft);
+  font-weight: 600;
+}
+
+.bulk-bar[hidden] {
+  display: none;
+}
+
+/* ---- Transaction form ---- */
+
+.type-toggle {
+  display: inline-flex;
+  gap: 8px;
+}
+
+.type-option {
+  position: relative;
+  margin: 0;
+  cursor: pointer;
+}
+
+.type-option input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.type-option span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.type-option input:focus-visible + span {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.type-expense input:checked + span {
+  border-color: var(--danger);
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.type-income input:checked + span {
+  border-color: var(--ok);
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+
+.repeat-box {
+  margin: 4px 0 16px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+
+.repeat-options {
+  margin-top: 12px;
+}
+
+.repeat-options[hidden],
+.check[hidden],
+[data-budget-field][hidden] {
+  display: none;
+}
+
+.repeat-options .check {
+  margin-bottom: 8px;
+}
+
+.repeat-note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0 16px;
+  color: var(--muted);
+}
+
+.ends-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+}
+
+.ends-row input[type='date'] {
+  width: auto;
+}
+
+.danger-zone {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+/* ---- Receipts ---- */
+
+.receipt-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 12px;
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+}
+
+.receipt-list li {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: var(--bg);
+}
+
+.receipt-list li > a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 120px;
+  background: var(--surface);
+}
+
+.receipt-list img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.receipt-file {
+  color: var(--muted);
+}
+
+.receipt-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 6px 10px 8px;
+}
+
+.receipt-meta .clip {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.receipt-list form {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+}
+
+.receipt-list form .btn {
+  background: var(--surface);
+}
+
+.receipt-add {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.receipt-add input[type='file'] {
+  flex: 1 1 240px;
+}
+
+/* ---- Recurring ---- */
+
+.row-actions {
+  display: inline-flex;
+  gap: 2px;
+}
+
+/* ---- Categories ---- */
+
+.money-cols {
+  margin-bottom: 4px;
+}
+
+.budget-bar {
+  display: block;
+  width: 100%;
+  min-width: 90px;
+  height: 4px;
+  margin-top: 4px;
+  border-radius: 2px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.budget-bar i {
+  display: block;
+  height: 100%;
+  background: var(--ok);
+}
+
+.budget-bar i.over {
+  background: var(--danger);
+}
+
+.icon-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.icon-choice {
+  margin: 0;
+  cursor: pointer;
+}
+
+.icon-choice input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.icon-choice span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  font-size: 19px;
+}
+
+.icon-choice input:checked + span {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.icon-choice input:focus-visible + span {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.choice-list {
+  margin-bottom: 8px;
+}
+
+.choice-indent {
+  margin-left: 24px;
+}
+
+.choice-list select {
+  max-width: 320px;
+}
+
+/* ---- Bank & cards ---- */
+
+.card.flush > form.pad {
+  padding: 16px 20px 18px;
+}
+
+.card.flush > .table-wrap + form.pad {
+  border-top: 1px solid var(--line);
+}
+
+.rule-add {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+}
+
+.rule-add .field {
+  flex: 1 1 220px;
+  margin-bottom: 0;
+}
+
+.review-head {
+  gap: 14px;
+}
+
+.review-table select {
+  min-width: 190px;
+  padding-top: 5px;
+  padding-bottom: 5px;
+}
+
+.review-table td {
+  vertical-align: middle;
+}
+
+.review-table td .clip {
+  max-width: 420px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sticky-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  align-items: center;
+  margin: 0 -4px;
+  padding: 12px 4px;
+  background: var(--bg);
+}
+
+.csv-preview td.clip {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---- Reports ---- */
+
+.report-stats {
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+}
+
+.report-stats .sw {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 2px;
+  border-radius: 2px;
+}
+
+.report-chart-card .card-head .chart-legend {
+  margin: 0;
+}
+
+.report-chart {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.report-chart .grid {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+
+.report-chart .baseline {
+  stroke: var(--line-strong);
+  stroke-width: 1;
+}
+
+.report-chart text.axis {
+  fill: var(--muted);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.report-chart .hit {
+  fill: transparent;
+}
+
+.report-chart g:hover .hit {
+  fill: var(--accent-soft);
+}
+
+.report-chart .bar-income {
+  fill: var(--chart-income);
+}
+
+.report-chart .bar-expense {
+  fill: var(--chart-expense);
+}
+
+.report-table td:first-child {
+  white-space: nowrap;
+}
+
+.report-table .wide th,
+.report-table .wide td {
+  padding-left: 10px;
+  padding-right: 10px;
+  font-size: 13.5px;
+}
+
+.report-table .wide th:first-child,
+.report-table .wide td:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  padding-left: 20px;
+  background: var(--surface);
+  box-shadow: 1px 0 0 var(--line);
+}
+
+.report-table .wide th:first-child {
+  z-index: 2;
+  background: #fafbfc;
+}
+
+html.dark .report-table .wide th:first-child {
+  background: #121a27;
+}
+
+.report-table .wide .rk-section td:first-child,
+.report-table .wide .rk-total td:first-child {
+  background: var(--bg);
+}
+
+.report-table .empty-line {
+  margin: 0;
+  padding: 14px 20px;
+}
+
+.report-table .rk-section td {
+  background: var(--bg);
+  font-weight: 600;
+}
+
+.report-table .rk-total td,
+.csv-preview .rk-total td {
+  font-weight: 650;
+  background: var(--bg);
+}
+
+.report-table .rk-net td {
+  border-top: 2px solid var(--line-strong);
+  font-weight: 700;
+}
+
+.report-table td.up,
+.report-table td.down {
+  color: var(--muted);
+}
+
+.print-only {
+  display: none;
+}
+
+@media print {
+  .no-print,
+  .menu-pop,
+  .bulk-bar {
+    display: none !important;
+  }
+
+  .print-only {
+    display: block;
+  }
+
+  .print-head {
+    margin: 0 0 12px;
+    font-size: 14px;
+  }
+
+
+  .report-table,
+  .report-chart-card {
+    break-inside: avoid;
+    box-shadow: none;
+  }
+
+  .report-chart .hit {
+    fill: transparent !important;
+  }
+}
+
+@media screen and (max-width: 860px) {
+  .money-filters .search {
+    max-width: none;
+  }
+
+  .type-option span {
+    padding: 7px 12px;
+  }
+}
