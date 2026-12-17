@@ -75,6 +75,10 @@ git tag v1.0.0
 git push origin v1.0.0
 ```
 
+Making the release on GitHub's **Releases → Draft a new release** page with a
+new `v…` tag works too: the build adds the files to that release about five
+minutes later.
+
 The installer is not code-signed, so Windows SmartScreen may say it is from
 an unknown publisher: choose **More info → Run anyway**. (Add a signing
 certificate to electron-builder if you want that warning gone.)
