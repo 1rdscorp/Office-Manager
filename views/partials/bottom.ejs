@@ -1,0 +1,13 @@
+    </div>
+  </main>
+
+  <nav class="tabbar" aria-label="Main">
+    <a href="/"<%- currentPath === '/' ? ' class="active"' : '' %>><%- icon('dashboard', 22) %> Home</a>
+    <a href="/jobs"<%- /^\/(jobs|customers|invoices)/.test(currentPath) ? ' class="active"' : '' %>><%- icon('jobs', 22) %> Repairs</a>
+    <a class="add" href="/more#new"><%- icon('plus', 22) %> New</a>
+    <a href="/inventory"<%- /^\/inventory/.test(currentPath) ? ' class="active"' : '' %>><%- icon('box', 22) %> Inventory</a>
+    <a href="/money"<%- /^\/money/.test(currentPath) ? ' class="active"' : '' %>><%- icon('wallet', 22) %> Money</a>
+  </nav>
+</div>
+</body>
+</html>
